@@ -67,7 +67,7 @@ pub struct ProviderConfig {
     /// 默认模型名
     pub default_model: String,
     /// 可选：支持的模型列表（用于前端下拉提示）
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
     pub models: Vec<String>,
     #[serde(default = "default_enabled")]
     pub enabled: bool,
@@ -85,6 +85,8 @@ pub struct WorkflowSettings {
     pub auto_doi: bool,
     pub auto_metadata_translation: bool,
     pub auto_full_translation: bool,
+    /// 正文抽取方式：`local`（本机提取，无需 API Key，默认）/ `mineru`（云端结构化解析）。
+    pub parse_engine: String,
 }
 impl Default for WorkflowSettings {
     fn default() -> Self {
@@ -94,6 +96,22 @@ impl Default for WorkflowSettings {
             auto_doi: true,
             auto_metadata_translation: true,
             auto_full_translation: false,
+            parse_engine: PARSE_ENGINE_LOCAL.to_string(),
+        }
+    }
+}
+
+/// 本机提取正文：不联网、不需要 Key，图片/表格结构会丢失。
+pub const PARSE_ENGINE_LOCAL: &str = "local";
+/// MinerU 云端解析：正文更完整（公式、表格、图片），需要 API Key 并按量计费。
+pub const PARSE_ENGINE_MINERU: &str = "mineru";
+
+impl WorkflowSettings {
+    /// 归一化解析引擎取值，未知值一律回退到本机提取。
+    pub fn engine(&self) -> &'static str {
+        match self.parse_engine.as_str() {
+            PARSE_ENGINE_MINERU => PARSE_ENGINE_MINERU,
+            _ => PARSE_ENGINE_LOCAL,
         }
     }
 }
@@ -104,10 +122,10 @@ impl Default for WorkflowSettings {
 pub struct Settings {
     pub workflow: WorkflowSettings,
     /// Provider 配置列表（新版）
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
     pub providers: Vec<ProviderConfig>,
     /// 当前激活的 provider ID（新版）
-    #[serde(default, skip_serializing_if = "String::is_empty")]
+    #[serde(default)]
     pub active_provider_id: String,
 
     /// 兼容字段：保留旧版 api_keys 用于平滑迁移
@@ -131,6 +149,25 @@ pub struct Settings {
     pub web_search_provider: String,
     /// 原生搜索用的模型名；None 用 provider 默认（deepseek-v4-flash / llm_model）
     pub web_search_model: Option<String>,
+    /// 模型单价（元 / 百万 token），按模型名包含匹配，用于估算费用
+    #[serde(default = "default_pricing")]
+    pub pricing: Vec<crate::usage::PriceRule>,
+}
+
+/// 常见服务的参考单价（元 / 百万 token）。用户可在设置里改，命中第一条即用。
+fn default_pricing() -> Vec<crate::usage::PriceRule> {
+    let rule = |pattern: &str, input: f64, output: f64| crate::usage::PriceRule {
+        pattern: pattern.to_string(),
+        input_per_million: input,
+        output_per_million: output,
+    };
+    vec![
+        rule("deepseek", 1.0, 2.0),
+        rule("gpt-4o-mini", 1.1, 4.4),
+        rule("gpt-4o", 18.0, 72.0),
+        rule("claude", 6.0, 30.0),
+        rule("gemini", 0.5, 2.0),
+    ]
 }
 
 impl Default for Settings {
@@ -147,6 +184,7 @@ impl Default for Settings {
             embedding_model: "bge-small-en-v1.5".to_string(),
             web_search_provider: "auto".to_string(),
             web_search_model: None,
+            pricing: default_pricing(),
         }
     }
 }
@@ -158,6 +196,9 @@ impl Settings {
     }
 
     /// 从磁盘加载；文件不存在时写入默认值并返回。
+    ///
+    /// 密钥不在这里明文落盘：`settings.json` 只读非敏感字段，API Key 从 `secrets.bin`
+    /// 解密后注入内存。老版本留下的明文密钥会在第一次加载时自动迁移。
     pub fn load() -> Result<Self> {
         let path = Self::path()?;
         if !path.exists() {
@@ -174,19 +215,87 @@ impl Settings {
             s.save()?;
         }
 
+        // 老版本的明文密钥：写进加密存储，并把 JSON 重写成脱敏版本
+        if s.has_plaintext_secrets() {
+            s.save().context("迁移明文密钥到加密存储失败")?;
+        }
+
+        // 注入加密存储里的密钥；解密失败时按「未配置」继续，用户重新填写即可
+        match crate::secrets::load() {
+            Ok(items) => s.apply_secrets(&items),
+            Err(error) => eprintln!("读取加密密钥失败（将按未配置处理）：{error}"),
+        }
+
         Ok(s)
     }
 
-    /// 持久化到磁盘。
+    /// 持久化到磁盘：密钥写加密文件，settings.json 只留非敏感字段。
     pub fn save(&self) -> Result<()> {
         let path = Self::path()?;
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
-        let raw = serde_json::to_string_pretty(self).context("序列化 settings 失败")?;
+        let (redacted, items) = self.split_secrets();
+        crate::secrets::save(&items).context("写入加密密钥失败")?;
+        let raw = serde_json::to_string_pretty(&redacted).context("序列化 settings 失败")?;
         crate::fs::write_md(&path, &raw).context("写入 settings.json 失败")?;
         harden_settings_permissions(&path)?;
         Ok(())
+    }
+
+    /// 是否有明文密钥留在内存/文件里（老版本数据）。
+    fn has_plaintext_secrets(&self) -> bool {
+        !self.mineru_api_key.is_empty()
+            || self.providers.iter().any(|p| !p.api_key.is_empty())
+            || self
+                .api_keys
+                .as_ref()
+                .is_some_and(|keys| {
+                    !keys.mineru.is_empty()
+                        || !keys.openai.is_empty()
+                        || !keys.anthropic.is_empty()
+                        || !keys.gemini.is_empty()
+                        || !keys.deepseek.is_empty()
+                })
+    }
+
+    /// 取出内存中的密钥，返回「脱敏副本 + 待加密条目」。
+    fn split_secrets(&self) -> (Settings, std::collections::BTreeMap<String, String>) {
+        let mut copy = self.clone();
+        let mut items = std::collections::BTreeMap::new();
+        for provider in &mut copy.providers {
+            if !provider.api_key.is_empty() {
+                items.insert(
+                    format!("provider:{}", provider.id),
+                    std::mem::take(&mut provider.api_key),
+                );
+            }
+        }
+        if !copy.mineru_api_key.is_empty() {
+            items.insert("mineru".to_string(), std::mem::take(&mut copy.mineru_api_key));
+        }
+        // 兼容字段里的旧密钥同样不能明文落盘
+        if let Some(keys) = &mut copy.api_keys {
+            *keys = ApiKeys::default();
+        }
+        (copy, items)
+    }
+
+    /// 把加密存储里的密钥写回内存结构。
+    fn apply_secrets(&mut self, items: &std::collections::BTreeMap<String, String>) {
+        for provider in &mut self.providers {
+            if let Some(secret) = items.get(&format!("provider:{}", provider.id)) {
+                provider.api_key = secret.clone();
+            }
+        }
+        if let Some(secret) = items.get("mineru") {
+            self.mineru_api_key = secret.clone();
+        }
+    }
+
+    /// 加密后端名称（设置页展示）。
+    pub fn secret_backend() -> &'static str {
+        crate::secrets::backend()
     }
 
     /// 论文库目录：用户自定义路径，或默认的 `<app_data>/papers`。
@@ -200,10 +309,21 @@ impl Settings {
 
     /// 从 providers 列表中获取当前激活的 provider。
     pub fn active_provider(&self) -> Result<&ProviderConfig> {
+        if self.providers.is_empty() {
+            anyhow::bail!("尚未配置 AI 服务：请到「设置 → AI 模型与 API」添加一个 Provider（OpenAI、Anthropic、Gemini、DeepSeek 或兼容接口）");
+        }
+        if self.active_provider_id.trim().is_empty() {
+            anyhow::bail!("尚未选择要使用的 AI 服务：请到「设置 → AI 模型与 API」选择一个 Provider");
+        }
         self.providers
             .iter()
             .find(|p| p.id == self.active_provider_id && p.enabled)
-            .with_context(|| format!("当前激活的 provider '{}' 不存在", self.active_provider_id))
+            .with_context(|| {
+                format!(
+                    "当前使用的 AI 服务「{}」已被删除或停用：请到「设置 → AI 模型与 API」重新选择",
+                    self.active_provider_id
+                )
+            })
     }
 
     /// 迁移旧配置到新结构（api_keys → providers）。
@@ -513,5 +633,52 @@ mod tests {
         s.active_provider_id = "test".to_string();
 
         assert!(s.active_provider().is_err());
+    }
+
+    #[test]
+    fn default_settings_emit_required_frontend_provider_fields() {
+        // The settings page calls providers.map even on the first launch.
+        let value = serde_json::to_value(Settings::default()).unwrap();
+        assert_eq!(value["providers"], serde_json::json!([]));
+        assert_eq!(value["active_provider_id"], "");
+        let loaded: Settings = serde_json::from_str("{}").unwrap();
+        assert!(loaded.providers.is_empty());
+    }
+
+    /// 没配服务时，错误信息要告诉新用户下一步该做什么，而不是只回一个空 provider id。
+    #[test]
+    fn missing_provider_explains_how_to_configure_it() {
+        let mut settings = Settings::default();
+        let message = settings.active_provider().unwrap_err().to_string();
+        assert!(message.contains("尚未配置 AI 服务"), "{message}");
+        assert!(message.contains("设置"), "错误信息应指向设置页：{message}");
+
+        settings.providers.push(ProviderConfig {
+            id: "p1".to_string(),
+            name: "P1".to_string(),
+            provider_type: "openai-compat".to_string(),
+            api_key: "test-key".to_string(),
+            base_url: Some("https://example.invalid/v1".to_string()),
+            default_model: "test-model".to_string(),
+            models: vec![],
+            enabled: true,
+        });
+        let message = settings.active_provider().unwrap_err().to_string();
+        assert!(message.contains("尚未选择要使用的 AI 服务"), "{message}");
+
+        settings.active_provider_id = "gone".to_string();
+        let message = settings.active_provider().unwrap_err().to_string();
+        assert!(message.contains("已被删除或停用"), "{message}");
+        assert!(message.contains("gone"), "错误信息应带上失效的服务 id：{message}");
+    }
+
+    #[test]
+    fn provider_without_model_suggestions_emits_an_empty_array() {
+        let provider: ProviderConfig = serde_json::from_value(serde_json::json!({
+            "id": "custom", "name": "Custom", "provider_type": "openai-compat",
+            "api_key": "test-only", "base_url": "https://example.invalid/v1",
+            "default_model": "test-model"
+        })).unwrap();
+        assert_eq!(serde_json::to_value(provider).unwrap()["models"], serde_json::json!([]));
     }
 }
