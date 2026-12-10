@@ -1,16 +1,21 @@
 /**
  * 论文卡片（PaperCard）：状态驱动极简卡片。
- * 结构：状态圆点 + 标题(2行截断) + 期刊/会议 + 解析状态 + 星标 + 更多。
- * 长按进入多选模式后显示复选框；双击打开论文。
+ * 结构：缩略图 + 标题(2行截断) + 作者 + 期刊/会议 + 解析状态 + 星标 + 更多。
+ * 长按进入多选模式后显示复选框；双击打开论文。外观由主题文件决定。
  */
 import { usePreferences, paperTitle } from "@/lib/preferences";
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { CalendarClock, Check, MoreHorizontal, Star } from "lucide-react";
-import { cn, parseProgressPercent } from "@/lib/utils";
+import { cn, formatTime, parseProgressPercent } from "@/lib/utils";
 import { folderColor } from "@/lib/folderColors";
 import { PAPER_DRAG_MIME } from "@/lib/folders";
+import {
+  CONTEXT_MENU_POPUP,
+  MENU_POPUP,
+  MENU_POSITIONER,
+} from "@/lib/uiClasses";
 import type { Folder, Paper, ParseProgress, ReadingPlan, ReadingStatus } from "@/lib/api";
 import { PaperMenuItems, type PaperMenuActions } from "./paperMenu";
 import {
@@ -22,13 +27,14 @@ import { RenameInput } from "./RenameInput";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { useLongPressSelection } from "@/hooks/useLongPressSelection";
 import { VenueBadge } from "./VenueBadge";
+import { PaperThumb } from "./PaperThumb";
 
-/** 解析状态作为次要元信息显示；失败时保留警示色。 */
+/** 解析状态作为次要元信息显示：进行中 / 失败用 chip 语义色，其余为中性 chip。 */
 const PARSE_STYLE: Record<string, { label: string; className: string }> = {
-  ready: { label: "已解析", className: "text-zp-quaternary" },
-  parsing: { label: "解析中…", className: "text-zp-secondary" },
-  unparsed: { label: "未解析", className: "text-zp-quaternary" },
-  failed: { label: "解析失败", className: "text-destructive" },
+  ready: { label: "已解析", className: "chip" },
+  parsing: { label: "解析中…", className: "chip chip-info" },
+  unparsed: { label: "未解析", className: "chip" },
+  failed: { label: "解析失败", className: "chip chip-error" },
 };
 
 function readingStatusOf(s: string): ReadingStatus {
@@ -213,77 +219,60 @@ export function PaperCard(props: PaperCardProps) {
                   else onLongPress(paper.id);
                 }
               }}
-              className={cn(
-                "group relative flex cursor-default flex-col gap-1 rounded-[10px] border bg-white p-4 outline-none transition-all select-none",
-                "dark:bg-zp-surface",
-                selected
-                  ? "border-zp-primary"
-                  : "border-zp-border hover:border-zp-tertiary focus-visible:ring-2 focus-visible:ring-ring"
-              )}
+              className={cn("paper-card select-none", `is-${status}`, selected && "is-checked")}
             >
-              {/* header：复选框 + 状态圆点 + 标题 + 星标/更多 */}
-              <div className="flex items-start gap-2">
-                {selectionMode && <button
-                  type="button"
-                  aria-label={selected ? "取消选择" : "选择"}
-                  onPointerDown={(e) => {
-                    if (e.button !== 0 || !e.isPrimary) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onSelectionDragStart(paper.id, selected);
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (e.detail === 0) onToggle(paper.id);
-                  }}
-                  className={cn(
-                    "mt-0.5 flex h-[18px] w-[18px] touch-none shrink-0 items-center justify-center rounded-[5px] border transition-all",
-                    selected
-                      ? "border-zp-primary bg-zp-primary text-white opacity-100"
-                      : "border-zp-border bg-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 dark:bg-zp-surface",
-                    "opacity-100"
-                  )}
-                >
-                  {selected && <Check className="h-3 w-3" strokeWidth={3} />}
-                </button>}
+              <span className="card-thumb">
+                <PaperThumb />
+              </span>
+              <span className="card-main">
+                {/* head：复选框 + 期刊徽标 + 标题 + 星标/更多 */}
+                <span className="card-head">
+                  {selectionMode && <button
+                    type="button"
+                    aria-label={selected ? "取消选择" : "选择"}
+                    onPointerDown={(e) => {
+                      if (e.button !== 0 || !e.isPrimary) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onSelectionDragStart(paper.id, selected);
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (e.detail === 0) onToggle(paper.id);
+                    }}
+                    className="checkbox touch-none"
+                  >
+                    {selected && <Check className="icon" strokeWidth={3} />}
+                  </button>}
 
-                <VenueBadge venue={paper.venue} sourceUrl={paper.source_url} iconUrl={paper.source_icon_url} status={status} />
+                  <VenueBadge venue={paper.venue} sourceUrl={paper.source_url} iconUrl={paper.source_icon_url} status={status} />
 
-                <div className="min-w-0 flex-1">
                   {isRenaming ? (
-                    <RenameInput
-                      initialValue={paper.title}
-                      width={Math.min(400, Math.max(180, paper.title.length * 14))}
-                      onCommit={(v) => onCommitRename(paper, v)}
-                      onCancel={onCancelRename}
-                    />
+                    <div className="card-title">
+                      <RenameInput
+                        initialValue={paper.title}
+                        width={Math.min(400, Math.max(180, paper.title.length * 14))}
+                        onCommit={(v) => onCommitRename(paper, v)}
+                        onCancel={onCancelRename}
+                      />
+                    </div>
                   ) : (
-                    <h3 className={cn("line-clamp-2 text-[15px] leading-[1.4]", status === "unread" ? "font-semibold text-zp-primary" : status === "read" ? "font-normal text-zp-tertiary" : "font-medium text-zp-primary")}>
+                    <h3 className="card-title">
                       {paperTitle(paper,"library",prefs)}
                     </h3>
                   )}
-                </div>
 
-                <div className="flex shrink-0 items-center gap-0.5">
                   {/* 星标：独立响应，不触发选择 */}
-                  <IconTooltip label={paper.starred ? "取消星标" : "添加星标"}><button
+                  <IconTooltip label={paper.starred ? "取消星标" : "添加星标"} className={cn("star", paper.starred && "is-on")}><button
                     type="button"
                     aria-label={paper.starred ? "取消星标" : "添加星标"}
+                    aria-pressed={paper.starred}
                     onClick={(e) => {
                       e.stopPropagation();
                       onToggleStar(paper);
                     }}
-                    className={cn(
-                      "pressable flex h-5 w-5 items-center justify-center transition-opacity",
-                      paper.starred
-                        ? "text-zp-primary opacity-100"
-                        : "text-zp-quaternary opacity-0 group-hover:opacity-100 hover:text-zp-primary focus-visible:opacity-100"
-                    )}
                   >
-                    <Star
-                      className={cn("h-[18px] w-[18px]", paper.starred && "fill-current")}
-                      strokeWidth={1.8}
-                    />
+                    <Star className="icon" strokeWidth={1.8} />
                   </button></IconTooltip>
 
                   {/* ⋯ 更多菜单（与右键菜单同构） */}
@@ -294,10 +283,10 @@ export function PaperCard(props: PaperCardProps) {
                         <button
                           type="button"
                           aria-label="更多操作"
-                          className="pressable flex h-7 w-7 items-center justify-center rounded-full text-zp-quaternary opacity-0 transition-opacity group-hover:opacity-100 hover:bg-zp-surface-hover hover:text-zp-primary focus-visible:opacity-100"
+                          className="icon-btn"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <MoreHorizontal className="h-4 w-4" />
+                          <MoreHorizontal className="icon" />
                         </button>
                       }
                     />
@@ -306,9 +295,9 @@ export function PaperCard(props: PaperCardProps) {
                         align="end"
                         alignOffset={0}
                         sideOffset={4}
-                        className="isolate z-50"
+                        className={MENU_POSITIONER}
                       >
-                        <MenuPrimitive.Popup className="z-50 min-w-44 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
+                        <MenuPrimitive.Popup className={MENU_POPUP}>
                           <PaperMenuItems
                             Item={MenuPrimitive.Item}
                             actions={menuActions}
@@ -322,100 +311,93 @@ export function PaperCard(props: PaperCardProps) {
                     </MenuPrimitive.Portal>
                   </MenuPrimitive.Root>
                   </IconTooltip>
-                </div>
-              </div>
-
-              {/* 期刊 / 会议：单行截断 */}
-              {paper.venue && (
-                <p className="truncate pl-[42px] text-[13px] leading-[1.5] text-zp-tertiary">
-                  {paper.venue}
-                </p>
-              )}
-
-              {progress && <div role="progressbar" aria-valuenow={Math.round(percentRef.current)} aria-valuemin={0} aria-valuemax={100} aria-label="解析进度" className="ml-[42px] mt-2 h-1 overflow-hidden rounded-full bg-zp-surface-hover"><div className="h-full rounded-full bg-primary/65 transition-[width] duration-300" style={{ width: `${percentRef.current}%` }} /></div>}
-
-              {/* footer：低强调的解析状态 + 归属文件夹（最多 3 个，点击跳转） */}
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-[42px]">
-                <span
-                  className={cn(
-                    "inline-flex h-5 items-center text-[11px] leading-none",
-                    st.className
-                  )}
-                >
-                  {st.label}
                 </span>
-                {/* 阅读计划截止日期 pill：逾期未读标红 */}
-                {duePill && (
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] leading-[1.3] font-medium",
-                      duePill.tone === "red"
-                        ? "bg-destructive/10 text-destructive"
-                        : duePill.tone === "amber"
-                          ? "bg-amber-500/10 text-amber-600"
-                          : "bg-zp-surface-hover text-zp-tertiary"
-                    )}
-                  >
-                    <CalendarClock className="h-3 w-3" strokeWidth={1.8} />
-                    {duePill.text}
+
+                <span className="card-meta">{paper.authors}</span>
+                {paper.venue && (
+                  <span className="card-venue">
+                    {paper.venue}{paper.year ? ` ${paper.year}` : ""}
                   </span>
                 )}
-                {!hasPdf && (
-                  <span className="inline-flex h-5 items-center rounded-md bg-amber-500/10 px-1.5 text-[11px] leading-none text-amber-600">
-                    缺少 PDF
+
+                {progress && <div role="progressbar" aria-valuenow={Math.round(percentRef.current)} aria-valuemin={0} aria-valuemax={100} aria-label="解析进度" className="parse-progress"><div className="parse-progress-bar" style={{ width: `${percentRef.current}%` }} /></div>}
+
+                {/* foot：低强调的解析状态 + 归属文件夹（最多 3 个，点击跳转） */}
+                <span className="card-foot">
+                  <span className={st.className}>
+                    {st.label}
                   </span>
-                )}
-                {hasPdf && paper.parse_status !== "ready" && (
-                  <button
-                    type="button"
-                    disabled={parsing}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void onParse(paper.id);
-                    }}
-                    className="text-[11px] text-zp-quaternary underline-offset-2 transition-colors hover:text-zp-primary hover:underline disabled:opacity-50"
-                  >
-                    {parsing
-                      ? "解析中…"
-                      : paper.parse_status === "failed"
-                        ? "重新解析"
-                        : "解析"}
-                  </button>
-                )}
-                {paperFolders.slice(0, 3).map((f) => {
-                  const c = folderColor(f.color);
-                  return (
+                  {/* 阅读计划截止日期 pill：逾期未读用错误色 */}
+                  {duePill && (
+                    <span
+                      className={cn(
+                        "chip",
+                        duePill.tone === "red"
+                          ? "chip-error"
+                          : duePill.tone === "amber"
+                            ? "chip-warn"
+                            : "chip-due",
+                      )}
+                    >
+                      <CalendarClock className="icon" strokeWidth={1.8} />
+                      {duePill.text}
+                    </span>
+                  )}
+                  {!hasPdf && (
+                    <span className="chip chip-warn">
+                      缺少 PDF
+                    </span>
+                  )}
+                  {hasPdf && paper.parse_status !== "ready" && (
                     <button
-                      key={f.id}
                       type="button"
-                      title={f.tags.length > 0 ? `${f.name} · ${f.tags.join(" / ")}` : f.name}
+                      disabled={parsing}
                       onClick={(e) => {
                         e.stopPropagation();
-                        onJumpToFolder(f.id);
+                        void onParse(paper.id);
                       }}
-                      className="pressable flex max-w-28 items-center gap-1 rounded-md bg-zp-surface-hover px-1.5 py-0.5 text-[11px] text-zp-quaternary transition-colors hover:text-zp-primary"
+                      className="link"
                     >
-                      <span
-                        className="h-1.5 w-1.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: c.swatch }}
-                      />
-                      <span className="truncate">{f.name}</span>
+                      {parsing
+                        ? "解析中…"
+                        : paper.parse_status === "failed"
+                          ? "重新解析"
+                          : "解析"}
                     </button>
-                  );
-                })}
-                {paperFolders.length > 3 && (
-                  <span className="text-[11px] text-zp-quaternary">
-                    +{paperFolders.length - 3}
-                  </span>
-                )}
-              </div>
+                  )}
+                  {paperFolders.slice(0, 3).map((f) => {
+                    const c = folderColor(f.color);
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        title={f.tags.length > 0 ? `${f.name} · ${f.tags.join(" / ")}` : f.name}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onJumpToFolder(f.id);
+                        }}
+                        className="folder-chip"
+                      >
+                        <i style={{ "--c": c.swatch } as CSSProperties} />
+                        <span className="truncate">{f.name}</span>
+                      </button>
+                    );
+                  })}
+                  {paperFolders.length > 3 && (
+                    <span className="is-none">
+                      +{paperFolders.length - 3}
+                    </span>
+                  )}
+                  <span className="card-time">{paper.last_read_at ? formatTime(paper.last_read_at) : "—"}</span>
+                </span>
+              </span>
             </div>
           </div>
         }
       />
       <ContextMenuPrimitive.Portal>
-        <ContextMenuPrimitive.Positioner alignOffset={4} className="isolate z-50">
-          <ContextMenuPrimitive.Popup className="z-50 min-w-44 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
+        <ContextMenuPrimitive.Positioner alignOffset={4} className={MENU_POSITIONER}>
+          <ContextMenuPrimitive.Popup className={CONTEXT_MENU_POPUP}>
             <PaperMenuItems
               Item={ContextMenuPrimitive.Item}
               actions={menuActions}
