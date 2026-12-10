@@ -155,7 +155,7 @@ export function PaperTable(props: PaperTableProps) {
               </span>}
 
               <span className="col-title" role="cell">
-                <PaperThumb />
+                <PaperThumb paper={paper} />
                 <span className="title-stack">
                   <span className="title-line">
                     <span className="status-ring" style={{ "--p": ringProgress } as CSSProperties} />

@@ -222,7 +222,7 @@ export function PaperCard(props: PaperCardProps) {
               className={cn("paper-card select-none", `is-${status}`, selected && "is-checked")}
             >
               <span className="card-thumb">
-                <PaperThumb />
+                <PaperThumb paper={paper} />
               </span>
               <span className="card-main">
                 {/* head：复选框 + 期刊徽标 + 标题 + 星标/更多 */}

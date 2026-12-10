@@ -108,7 +108,7 @@ export function PaperInspector({ paper, folders, onClose, onOpen, onToggleStar, 
       </div>
       <div className="inspector-body">
         <div className="inspector-thumb">
-          <PaperThumb />
+          <PaperThumb paper={previewPaper} />
         </div>
         <h2 className="inspector-title">{displayPaperTitle(shownTitle)}</h2>
         {previewPaper.authors && <p className="inspector-authors">{previewPaper.authors}</p>}
