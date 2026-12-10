@@ -1215,7 +1215,7 @@ export const PdfViewer = memo(forwardRef<PdfViewerHandle, Props>(function PdfVie
     if (doc && restoredPage.current && active && currentPage === doc.numPages) onReachEnd?.();
     setPageInput(String(currentPage));
     if (doc && restoredPage.current) {
-      try { localStorage.setItem(`zoompaper:page:${paperId}`, String(currentPage - 1)); } catch { /* storage unavailable */ }
+      try { localStorage.setItem(`zoompaper:page:${paperId}`, String(currentPage - 1)); localStorage.setItem(`zoompaper:pages:${paperId}`, String(doc.numPages)); } catch { /* storage unavailable */ }
     }
   }, [currentPage, doc, paperId, active, onReachEnd]);
 
