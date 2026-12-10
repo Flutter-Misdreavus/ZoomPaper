@@ -109,7 +109,7 @@ export function TopBar({
             ref={searchRef}
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
-            placeholder=""
+            placeholder="搜索标题、作者、期刊"
             aria-label="搜索论文"
             className="search-input"
           />
