@@ -542,7 +542,7 @@
   background: #fff;
   box-shadow: var(--shadow-thumb);
 }
-:root[data-ui="b"] .paper-thumb canvas { display: block; width: 100%; height: 100%; }
+:root[data-ui="b"] .paper-thumb-img { display: block; width: 100%; height: 100%; object-fit: contain; }
 :root[data-ui="b"] .paper-thumb.is-missing {
   background: none;
   border: 1px dashed var(--ink-3);
