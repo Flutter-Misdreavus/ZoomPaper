@@ -134,6 +134,12 @@ Demo 自身有两点不要照搬：
 
 B 额外：在 `src/components/library/PaperThumb.tsx` 里用 pdf.js 渲染真实 PDF 首页（懒加载、限制并发、内存缓存、渲染失败或没有 PDF 时回退占位）。限时 75 分钟；做不完就保留占位，在报告里说明。
 
+### 5.1 设计检查器的报警
+
+Impeccable 设计检查器会对 B 的两处报警：暖纸白底（`cream-palette`）和选中行左侧 3px 绿条（`side-tab`）。这两处是用户确认的设计，**不要改**；按 `/impeccable hooks` 的流程用 `ignore-value` 登记忽略（限定到自己的文件）并继续。
+
+其他报警先判断：属于用户确认的设计就登记忽略并在报告里说明；否则修掉。不要为了通过检查改动已确认的设计。
+
 ## 6. 阶段 2：集成（主代理）
 
 1. `git switch -c ui/integration ui/foundation`；依次 `git merge --no-ff ui/a-tongtou`、`ui/b-wenrun`、`ui/c-kezhi`。冲突只可能出现在共享文件；逐个解决，保留双方意图。
