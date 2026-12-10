@@ -9,10 +9,12 @@ import {
   CircleHelp,
   Moon,
   Search,
+  Sun,
   Settings as SettingsIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
+import { setUi, useUi } from "@/lib/uiTheme";
 
 export type NavItem = "library" | "timeline" | "search" | "ask" | "help" | "settings";
 
@@ -31,6 +33,7 @@ interface Props {
 }
 
 export function NavRail({ active, onSelect }: Props) {
+  const { mode } = useUi();
   return (
     <nav className={cn("nav-rail", active === "ask" && "is-ask")} aria-label="主导航">
       {/* Logo：圆角矩形，首字母 */}
@@ -54,9 +57,15 @@ export function NavRail({ active, onSelect }: Props) {
           );
         })}
       </div>
-      {/* 明暗切换占位：切换逻辑在 F1 的 uiTheme 里，接好之前保持隐藏 */}
-      <button type="button" className="nav-item nav-theme" hidden aria-label="切换深色 / 浅色" title="切换深色 / 浅色">
-        <Moon className="icon" />
+      {/* 明暗切换 */}
+      <button
+        type="button"
+        className="nav-item nav-theme"
+        aria-label="切换深色 / 浅色"
+        title="切换深色 / 浅色"
+        onClick={() => setUi({ mode: mode === "dark" ? "light" : "dark" })}
+      >
+        {mode === "dark" ? <Sun className="icon" /> : <Moon className="icon" />}
       </button>
     </nav>
   );

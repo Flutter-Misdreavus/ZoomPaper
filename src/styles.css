@@ -2,6 +2,10 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "./styles/ui-base.css";
+@import "./styles/ui-a.css";
+@import "./styles/ui-b.css";
+@import "./styles/ui-c.css";
 
 @plugin "@tailwindcss/typography";
 

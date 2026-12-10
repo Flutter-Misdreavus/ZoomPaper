@@ -2,7 +2,7 @@
  * DOM 契约测试（附录 A）：用固定 props 渲染论文库各组件，断言语义 class、状态类与内联变量存在。
  * 外观不在这里验证；这里只保证三份主题文件有稳定的挂点。
  */
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Folder, Paper } from "@/lib/api";
 import { PaperTable, type PaperTableProps } from "./PaperTable";
@@ -250,7 +250,11 @@ describe("NavRail", () => {
     expect(container.querySelector(".nav-rail .logo")?.textContent).toBe("Z");
     expect(container.querySelectorAll(".nav-items .nav-item")).toHaveLength(6);
     expect(container.querySelector(".nav-item.is-active")?.getAttribute("aria-label")).toBe("论文库");
-    expect(container.querySelector(".nav-item.nav-theme")?.hasAttribute("hidden")).toBe(true);
+    const themeToggle = container.querySelector(".nav-item.nav-theme");
+    expect(themeToggle?.hasAttribute("hidden")).toBe(false);
+    fireEvent.click(themeToggle!);
+    expect(document.documentElement.dataset.mode).toBe("dark");
+    expect(container.querySelector(".nav-item.nav-theme svg")).toBeTruthy();
   });
 });
 

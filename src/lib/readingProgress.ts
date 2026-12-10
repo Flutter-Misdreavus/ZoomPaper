@@ -13,7 +13,8 @@ export function getReadingProgress(paper: { id: string }): number | null {
     const page = Number(pageRaw);
     const pages = Number(pagesRaw);
     if (!Number.isFinite(page) || !Number.isFinite(pages) || pages <= 0) return null;
-    return Math.min(1, Math.max(0, page / pages));
+    // PdfViewer 存的是 0 基页码（currentPage - 1），所以加一后再除
+    return Math.min(1, Math.max(0, (page + 1) / pages));
   } catch {
     return null;
   }

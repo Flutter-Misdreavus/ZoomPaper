@@ -18,7 +18,7 @@ import { useLongPressSelection } from "@/hooks/useLongPressSelection";
 import { VenueBadge } from "./VenueBadge";
 import { RenameInput } from "./RenameInput";
 import { PaperThumb } from "./PaperThumb";
-import { getReadingProgress } from "./readingProgress";
+import { getReadingProgress } from "@/lib/readingProgress";
 
 export interface PaperTableProps {
   papers: Paper[];

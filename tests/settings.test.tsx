@@ -53,15 +53,14 @@ it('runs a web search connection test from settings',async()=>{
 it('opens the Zotero import dialog from import settings',async()=>{
  render(<SettingsPage/>);await screen.findByLabelText('统一标题语言');fireEvent.click(screen.getByRole('button',{name:'导入与解析'}));fireEvent.click(screen.getByRole('button',{name:'导入题录'}));expect(await screen.findByText('从 Zotero 导入题录')).toBeTruthy();
 });
-it('integrates theme selection into existing settings and persists a custom color',async()=>{
- render(<SettingsPage/>);const trigger=await screen.findByLabelText('主题配色');fireEvent.click(trigger);
- const dark=await screen.findByRole('option',{name:'深色'});fireEvent.pointerDown(dark);fireEvent.click(dark);
- expect(document.documentElement.classList.contains('dark')).toBe(true);
- await waitFor(()=>expect(screen.queryByRole('option',{name:'自定义'})).toBeNull());
- fireEvent.click(screen.getByLabelText('主题配色'));const custom=await screen.findByRole('option',{name:'自定义'});fireEvent.pointerDown(custom);fireEvent.click(custom);
- fireEvent.change(await screen.findByLabelText('自定义主色'),{target:{value:'#123456'}});
- expect(JSON.parse(localStorage.getItem('zoompaper.theme')!).customColor).toBe('#123456');
- expect(document.documentElement.classList.contains('dark')).toBe(false);
- fireEvent.change(screen.getByLabelText('搜索设置'),{target:{value:'主题'}});expect(screen.getByLabelText('主题配色')).toBeTruthy();
+it('switches the interface style and mode and hides the legacy theme rows',async()=>{
+ render(<SettingsPage/>);const trigger=await screen.findByLabelText('界面风格');fireEvent.click(trigger);
+ const warm=await screen.findByRole('option',{name:'B「温润」'});fireEvent.pointerDown(warm);fireEvent.click(warm);
+ expect(document.documentElement.dataset.ui).toBe('b');
+ fireEvent.click(screen.getByLabelText('外观'));const dark=await screen.findByRole('option',{name:'深色'});fireEvent.pointerDown(dark);fireEvent.click(dark);
+ expect(document.documentElement.dataset.mode).toBe('dark');
+ expect(JSON.parse(localStorage.getItem('zoompaper.ui')!)).toEqual({style:'b',mode:'dark'});
+ expect(screen.queryByLabelText('主题配色')).toBeNull();
  expect(screen.queryByText('高级主题（JSON）')).toBeNull();
+ fireEvent.change(screen.getByLabelText('搜索设置'),{target:{value:'主题'}});expect(screen.queryByLabelText('主题配色')).toBeNull();
 });
