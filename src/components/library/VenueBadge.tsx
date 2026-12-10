@@ -1,7 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, FileText } from "lucide-react";
 import type { ReadingStatus } from "@/lib/api";
 import { cn } from "@/lib/utils";
+
+/** 没有图标时的缩写（与 Demo 一致）：已知会议取惯用缩写，其余取前 4 个字母 */
+const VENUE_MONO: Record<string, string> = {
+  "NeurIPS": "NIPS", "ACL": "ACL", "EMNLP": "ACL", "CVPR": "CVF", "ICCV": "CVF", "ECCV": "CVF",
+  "ICML": "ICML", "ICLR": "ICLR", "AAAI": "AAAI", "VLDB": "VLDB", "USENIX Security": "SEC",
+  "SIGIR": "ACM", "KDD": "ACM", "CHI": "ACM", "JCDL": "ACM", "ACM Computing Surveys": "ACM",
+  "Interspeech": "ISCA", "MLSys": "MLSys", "Nature Machine Intelligence": "NMI",
+};
+
+function venueMono(venue: string | null): string {
+  if (!venue) return "—";
+  return VENUE_MONO[venue] ?? venue.slice(0, 4).toUpperCase();
+}
 
 function fallbackFavicon(sourceUrl: string | null): string | null {
   if (!sourceUrl) return null;
@@ -78,18 +90,11 @@ export function VenueBadge({ venue, sourceUrl, iconUrl, compact = false, status 
   const src = candidates[candidateIndex] ?? null;
   let sourceHost: string | null = null;
   try { sourceHost = sourceUrl ? new URL(sourceUrl).hostname : null; } catch { /* fall through */ }
+  const mono = venueMono(venue);
   return (
-    <span title={venue || sourceHost || "未识别来源网站"} className={cn(compact ? "h-7 w-7" : "h-8 w-8", "relative flex shrink-0 items-center justify-center rounded-lg border bg-white dark:bg-zp-surface", status === "unread" ? "border-zp-tertiary" : "border-zp-border")}>
-      {src ? <img src={src} alt="" className={cn(compact ? "h-4 w-4" : "h-[18px] w-[18px]", "object-contain")} onError={() => setCandidateIndex((index) => index + 1)} /> : <FileText className={cn(compact ? "h-3.5 w-3.5" : "h-4 w-4", "text-zp-quaternary")} />}
-      <StatusMark status={status} />
+    <span title={venue || sourceHost || "未识别来源网站"} data-status={status} className={cn("venue-badge", compact && "is-compact")}>
+      {src ? <img src={src} alt="" className="venue-icon" onError={() => setCandidateIndex((index) => index + 1)} /> : <span className={cn("venue-mono", mono.length > 4 && "is-long")}>{mono}</span>}
+      {status && <i className="status-mark" />}
     </span>
   );
-}
-
-function StatusMark({ status }: { status?: ReadingStatus }) {
-  if (!status) return null;
-  if (status === "read") {
-    return <span className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-white bg-zp-tertiary text-white dark:border-zp-surface"><Check className="h-2.5 w-2.5" strokeWidth={3} /></span>;
-  }
-  return <span className={cn("absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white dark:border-zp-surface", status === "unread" ? "bg-zp-primary" : "bg-amber-500")} />;
 }

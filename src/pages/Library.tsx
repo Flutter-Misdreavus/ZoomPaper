@@ -678,7 +678,7 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
         onDropPapers={(ids, fid) => void handleDropPapers(ids, fid)}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col bg-zp-surface">
+      <div className="content">
         <TopBar
           title={title}
           count={visiblePapers.length}
@@ -698,16 +698,16 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
           onEmptyTrash={papers.some((paper) => paper.deleted_at != null) ? () => setEmptyTrashConfirm(true) : undefined}
         />
 
-        <div className="flex min-h-0 flex-1">
-          <div className="flex min-w-0 flex-1 flex-col">
+        <div className="workspace">
+          <div className="list-area">
         {continuePaper && selectedSize === 0 && layout === "grid" && (
           <button
             type="button"
             onClick={() => openPaperGuarded(continuePaper.id)}
-            className="pressable mx-4 mt-3 flex items-center justify-between rounded-xl border border-zp-border bg-zp-surface px-4 py-2.5 text-left transition-colors hover:bg-zp-surface-hover dark:bg-zp-surface"
+            className="continue-banner"
           >
-            <span className="min-w-0 truncate text-sm font-medium text-zp-primary">{continuePaper.title}</span>
-            <span className="ml-4 flex shrink-0 items-center gap-1 text-xs text-zp-tertiary">继续阅读 <ArrowRight className="h-3.5 w-3.5" /></span>
+            <span className="min-w-0 truncate">{continuePaper.title}</span>
+            <span className="flex shrink-0 items-center">继续阅读 <ArrowRight className="icon" /></span>
           </button>
         )}
 
@@ -728,7 +728,7 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
         </AnimatePresence>
 
         <div
-          className={`min-h-0 flex-1 overflow-auto ${layout === "grid" ? "px-4 py-4" : "bg-card dark:bg-zp-surface"}`}
+          className="list-scroll"
           onClick={(event) => {
             const target = event.target as HTMLElement;
             if (target.closest("[data-paper-item], button, a, input, textarea, select, [role='menuitem']")) return;
@@ -742,25 +742,25 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
           }}
         >
           {error && (
-            <div className="m-3 whitespace-pre-wrap rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            <div className="banner banner-error">
               {error}
             </div>
           )}
           {notice && !error && (
-            <div className="m-3 rounded-md border border-zp-border bg-card px-4 py-3 text-sm text-zp-secondary dark:bg-zp-surface">
-              <span>{notice}</span><button type="button" aria-label="关闭提示" className="float-right ml-3" onClick={() => setNotice(null)}>×</button>
+            <div className="banner banner-notice">
+              <span>{notice}</span><button type="button" aria-label="关闭提示" className="banner-close" onClick={() => setNotice(null)}>×</button>
             </div>
           )}
 
           {loading ? (
-            <div className={layout === "grid" ? "grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4" : "space-y-px p-2"}>
+            <div className={layout === "grid" ? "paper-grid" : "skeleton-list"}>
               {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className={layout === "grid" ? "h-32 w-full rounded-[10px]" : "h-10 w-full rounded"} />
+                <Skeleton key={i} className={layout === "grid" ? "skeleton-card" : "skeleton-row"} />
               ))}
             </div>
           ) : visiblePapers.length === 0 ? (
             query.trim() || filter !== "all"
-              ? <div className="py-24 text-center text-sm text-zp-quaternary">没有匹配的论文</div>
+              ? <div className="empty-text">没有匹配的论文</div>
               : <div className="h-full" aria-label="空论文列表" />
           ) : view.type === "trash" ? (
             <TrashList papers={visiblePapers} onRestore={(paper) => void handleRestorePaper(paper)} onDelete={setPermanentDeleteTarget} />

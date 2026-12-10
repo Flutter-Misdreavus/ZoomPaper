@@ -11,12 +11,22 @@ import {
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  MENU_CHECK,
+  MENU_ITEM,
+  MENU_ITEM_DANGER,
+  MENU_SEP,
+  MENU_TEXT,
+} from "@/lib/uiClasses";
 import type { ReadingStatus } from "@/lib/api";
 
-export const MENU_ITEM_CLASS =
-  "flex w-full cursor-default select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground";
+const STATUS_ITEMS: [ReadingStatus, string][] = [
+  ["unread", "标记为未读"],
+  ["reading", "标记为在读"],
+  ["read", "标记为已读"],
+];
 
-/** 与论文库一致：未读=主色点 / 在读=琥珀点 / 已读=灰色勾。 */
+/** 旧版状态圆点：菜单项已改用 `.menu-check`，此组件仅保留给既有测试，不再被菜单使用。 */
 export function StatusDot({ status }: { status: ReadingStatus }) {
   if (status === "read") {
     return (
@@ -77,58 +87,46 @@ export function PaperMenuItems({
   return (
     <>
       {!selectionMode && <>
-        <Item className={MENU_ITEM_CLASS} onClick={actions.onOpen}>
-          <BookOpen className="h-4 w-4 text-muted-foreground" />
-          打开
+        <Item className={MENU_ITEM} onClick={actions.onOpen}>
+          <BookOpen className="icon" />
+          <span className={MENU_TEXT}>打开</span>
         </Item>
-        <Item className={MENU_ITEM_CLASS} onClick={actions.onRename}>
-          <Pencil className="h-4 w-4 text-muted-foreground" />
-          重命名
+        <Item className={MENU_ITEM} onClick={actions.onRename}>
+          <Pencil className="icon" />
+          <span className={MENU_TEXT}>重命名</span>
         </Item>
       </>}
-      <Item className={MENU_ITEM_CLASS} onClick={actions.onPickFolder}>
-        <FolderPlus className="h-4 w-4 text-muted-foreground" />
-        添加到文件夹…
+      <Item className={MENU_ITEM} onClick={actions.onPickFolder}>
+        <FolderPlus className="icon" />
+        <span className={MENU_TEXT}>添加到文件夹…</span>
       </Item>
       {!selectionMode && actions.onRemoveFromCurrentFolder && (
-        <Item className={MENU_ITEM_CLASS} onClick={actions.onRemoveFromCurrentFolder}>
-          <FolderMinus className="h-4 w-4 text-muted-foreground" />
-          从当前文件夹移除
+        <Item className={MENU_ITEM} onClick={actions.onRemoveFromCurrentFolder}>
+          <FolderMinus className="icon" />
+          <span className={MENU_TEXT}>从当前文件夹移除</span>
         </Item>
       )}
-      <div className="my-1 h-px bg-border" />
+      <div className={MENU_SEP} />
       {!selectionMode && planMenuSlot}
+      {STATUS_ITEMS.map(([status, label]) => (
+        <Item
+          key={status}
+          className={cn(MENU_ITEM, actions.currentStatus === status && "is-checked")}
+          onClick={() => actions.onSetStatus(status)}
+        >
+          <span className={MENU_CHECK}>
+            <Check className="icon" strokeWidth={2.4} />
+          </span>
+          <span className={MENU_TEXT}>{label}</span>
+        </Item>
+      ))}
+      <div className={MENU_SEP} />
       <Item
-        className={cn(MENU_ITEM_CLASS, actions.currentStatus === "unread" && "font-medium")}
-        onClick={() => actions.onSetStatus("unread")}
-      >
-        <StatusDot status="unread" />
-        标记为未读
-      </Item>
-      <Item
-        className={cn(MENU_ITEM_CLASS, actions.currentStatus === "reading" && "font-medium")}
-        onClick={() => actions.onSetStatus("reading")}
-      >
-        <StatusDot status="reading" />
-        标记为在读
-      </Item>
-      <Item
-        className={cn(MENU_ITEM_CLASS, actions.currentStatus === "read" && "font-medium")}
-        onClick={() => actions.onSetStatus("read")}
-      >
-        <StatusDot status="read" />
-        标记为已读
-      </Item>
-      <div className="my-1 h-px bg-border" />
-      <Item
-        className={cn(
-          MENU_ITEM_CLASS,
-          "text-destructive data-[highlighted]:bg-destructive/10"
-        )}
+        className={MENU_ITEM_DANGER}
         onClick={actions.onDelete}
       >
-        <Trash2 className="h-4 w-4" />
-        删除
+        <Trash2 className="icon" />
+        <span className={MENU_TEXT}>删除</span>
       </Item>
     </>
   );
