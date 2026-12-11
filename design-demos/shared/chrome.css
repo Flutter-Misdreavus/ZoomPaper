@@ -1,0 +1,158 @@
+/* 窗口外框与方案切换器：不属于任何一套设计方案，三套 Demo 共用。
+   各方向的配色、字体、间距、圆角、阴影、布局全部在各自的 theme.css 里。 */
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input { font: inherit; color: inherit; }
+h1, h2, h3, p, dl, dt, dd { margin: 0; padding: 0; font: inherit; }
+
+.icon { width: 16px; height: 16px; flex: none; display: block; }
+
+/* ---------- 桌面与窗口 ---------- */
+
+.desktop {
+  height: 100%;
+  padding: 20px 20px 62px;
+  display: flex;
+  background: var(--wallpaper);
+}
+
+.window {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.22),
+    0 28px 70px -16px rgba(0, 0, 0, 0.42),
+    0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.titlebar {
+  position: relative;
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  background: var(--titlebar-bg);
+  color: var(--titlebar-ink);
+}
+
+.traffic-lights {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 8px;
+}
+
+.tl {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.14);
+}
+.tl-close { background: #ff5f57; }
+.tl-min { background: #febc2e; }
+.tl-zoom { background: #28c840; }
+
+.window-title {
+  margin: 0 auto;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  opacity: 0.8;
+}
+
+.app {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+@media (max-width: 960px), (max-height: 680px) {
+  .desktop { padding: 0; }
+  .window { border-radius: 0; }
+}
+
+/* ---------- 方案切换器 ---------- */
+
+.switcher {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+  border-radius: 999px;
+  background: rgba(28, 28, 30, 0.8);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25), inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+}
+
+.sw-label { opacity: 0.5; margin-right: 4px; }
+
+.sw-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: inherit;
+  text-decoration: none;
+  opacity: 0.66;
+  transition: opacity 0.15s, background-color 0.15s;
+}
+.sw-item span { font-size: 11px; opacity: 0.75; }
+.sw-item:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+.sw-item.is-current { opacity: 1; background: rgba(255, 255, 255, 0.2); }
+
+.sw-sep { width: 1px; height: 14px; margin: 0 4px; background: rgba(255, 255, 255, 0.22); }
+
+.sw-theme {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.sw-theme:hover { background: rgba(255, 255, 255, 0.14); }
+
+.sw-note { padding: 0 6px 0 4px; font-size: 11px; opacity: 0.42; }

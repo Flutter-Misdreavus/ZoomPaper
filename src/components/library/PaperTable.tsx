@@ -1,10 +1,15 @@
 import { usePreferences, paperTitle } from "@/lib/preferences";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
-import { useState } from "react";
-import { Check, MoreHorizontal, Star } from "lucide-react";
+import { useState, type CSSProperties } from "react";
+import { Check, Loader2, MoreHorizontal, Star } from "lucide-react";
 import { cn, formatTime } from "@/lib/utils";
 import { folderColor } from "@/lib/folderColors";
+import {
+  CONTEXT_MENU_POPUP,
+  MENU_POPUP,
+  MENU_POSITIONER,
+} from "@/lib/uiClasses";
 import type { Folder, Paper, ReadingPlan, ReadingStatus } from "@/lib/api";
 import { PaperMenuItems, type PaperMenuActions } from "./paperMenu";
 import { PlanSubmenu, type PlanMenuPrimitives } from "./planMenu";
@@ -12,6 +17,8 @@ import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { useLongPressSelection } from "@/hooks/useLongPressSelection";
 import { VenueBadge } from "./VenueBadge";
 import { RenameInput } from "./RenameInput";
+import { PaperThumb } from "./PaperThumb";
+import { getReadingProgress } from "@/lib/readingProgress";
 
 export interface PaperTableProps {
   papers: Paper[];
@@ -45,6 +52,10 @@ export interface PaperTableProps {
   onRemoveFromCurrentFolder: (paper: Paper) => void;
 }
 
+function readingStatusOf(s: string): ReadingStatus {
+  return s === "unread" || s === "reading" || s === "read" ? s : "unread";
+}
+
 export function PaperTable(props: PaperTableProps) {
   const prefs=usePreferences();
   const folderById = new Map(props.folders.map((folder) => [folder.id, folder]));
@@ -53,19 +64,16 @@ export function PaperTable(props: PaperTableProps) {
     props.onLongPress(paperId);
     props.onSelectionDragStart(paperId, props.selectedIds.has(paperId));
   });
-  const columns = props.selectionMode
-    ? "grid-cols-[36px_minmax(280px,1fr)_minmax(140px,0.55fr)_120px_118px_38px]"
-    : "grid-cols-[minmax(280px,1fr)_minmax(140px,0.55fr)_120px_118px_38px]";
 
   return (
-    <div className="min-w-[760px] text-[13px]">
-      <div className={cn("grid h-9 items-center border-b border-zp-border px-2 text-xs text-zp-quaternary", columns)}>
-        {props.selectionMode && <span />}
-        <span>标题</span>
-        <span>期刊 / 会议</span>
-        <span>文件夹</span>
-        <span>最后阅读</span>
-        <span />
+    <div className={cn("paper-table", props.selectionMode && "is-selecting")} role="table">
+      <div className="paper-head">
+        {props.selectionMode && <span className="col-check" />}
+        <span className="col-title">标题</span>
+        <span className="col-venue">期刊 / 会议</span>
+        <span className="col-folder">文件夹</span>
+        <span className="col-read">最后阅读</span>
+        <span className="col-more" />
       </div>
       <div>
         {props.papers.map((paper) => {
@@ -85,6 +93,11 @@ export function PaperTable(props: PaperTableProps) {
             currentStatus: paper.reading_status as ReadingStatus,
             onDelete: () => useBulkActions ? props.onBulkDelete() : props.onDelete(paper),
           };
+          const status = readingStatusOf(paper.reading_status);
+          const progress = getReadingProgress(paper);
+          // 状态环：未读 0 / 已读 1 / 在读取真实进度（未知时按 0，另有 is-indeterminate）
+          const ringProgress = status === "unread" ? 0 : status === "read" ? 1 : progress ?? 0;
+          const meta = [paper.authors, [paper.venue, paper.year].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
 
           return (
             <ContextMenuPrimitive.Root key={paper.id}>
@@ -114,12 +127,13 @@ export function PaperTable(props: PaperTableProps) {
                 }
               }}
               className={cn(
-                "group grid min-h-11 cursor-default select-none items-center border-b border-zp-border/70 px-2 outline-none transition-colors",
-                columns,
-                (props.selectionMode ? selected : focused) ? "bg-[#eceeeb] dark:bg-zp-surface-active" : "hover:bg-zp-surface-hover",
+                "paper-row select-none",
+                `is-${status}`,
+                !props.selectionMode && focused && "is-focused",
+                selected && "is-checked",
               )}
             />}>
-              {props.selectionMode && <div className="flex items-center justify-center">
+              {props.selectionMode && <span className="col-check" role="cell">
                 <button
                   type="button"
                   aria-label={selected ? "取消选择" : "选择论文"}
@@ -134,61 +148,79 @@ export function PaperTable(props: PaperTableProps) {
                     // 键盘触发的 click 没有 pointerdown，仍保留完整键盘可访问性。
                     if (event.detail === 0) props.onToggle(paper.id);
                   }}
-                  className={cn(
-                    "flex h-4 w-4 touch-none items-center justify-center rounded-[4px] border transition-colors",
-                    selected ? "border-zp-primary bg-zp-primary text-white" : "border-zp-border bg-white dark:bg-zp-surface",
-                  )}
+                  className="checkbox touch-none"
                 >
-                  {selected && <Check className="h-3 w-3" strokeWidth={3} />}
+                  {selected && <Check className="icon" strokeWidth={3} />}
                 </button>
-              </div>}
+              </span>}
 
-              <div className="flex min-w-0 items-center gap-2 pr-4">
-                <VenueBadge venue={paper.venue} sourceUrl={paper.source_url} iconUrl={paper.source_icon_url} compact status={paper.reading_status as ReadingStatus} />
-                {props.renamingId === paper.id ? (
-                  <RenameInput
-                    initialValue={paper.title}
-                    width={Math.min(420, Math.max(180, paper.title.length * 12))}
-                    onCommit={(title) => props.onCommitRename(paper, title)}
-                    onCancel={props.onCancelRename}
-                  />
-                ) : (
-                  <span className={cn("truncate", paper.reading_status === "unread" ? "font-semibold text-zp-primary" : paper.reading_status === "read" ? "font-normal text-zp-tertiary" : "font-medium text-zp-primary")}>{paperTitle(paper,"library",prefs)}</span>
-                )}
-                <IconTooltip label={paper.starred ? "取消收藏" : "收藏论文"}>
-                  <button
-                    type="button"
-                    aria-label={paper.starred ? "取消收藏" : "收藏论文"}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      props.onToggleStar(paper);
-                    }}
-                    className={cn(
-                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-all hover:bg-white dark:hover:bg-zp-surface",
-                      paper.starred
-                        ? "text-amber-500"
-                        : "text-zp-quaternary opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+              <span className="col-title" role="cell">
+                <PaperThumb paper={paper} />
+                <span className="title-stack">
+                  <span className="title-line">
+                    <span className="status-ring" style={{ "--p": ringProgress } as CSSProperties} />
+                    <VenueBadge venue={paper.venue} sourceUrl={paper.source_url} iconUrl={paper.source_icon_url} compact status={status} />
+                    {props.renamingId === paper.id ? (
+                      <RenameInput
+                        initialValue={paper.title}
+                        width={Math.min(420, Math.max(180, paper.title.length * 12))}
+                        onCommit={(title) => props.onCommitRename(paper, title)}
+                        onCancel={props.onCancelRename}
+                      />
+                    ) : (
+                      <span className="paper-title">{paperTitle(paper,"library",prefs)}</span>
                     )}
-                  >
-                    <Star className={cn("h-3.5 w-3.5", paper.starred && "fill-current")} />
-                  </button>
-                </IconTooltip>
-              </div>
-              <span className="truncate pr-4 text-zp-secondary">{paper.venue || "—"}</span>
-              <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-                {paperFolders.length === 0 ? <span className="text-zp-tertiary">—</span> : paperFolders.slice(0, 2).map((folder) => (
-                  <span key={folder.id} title={folder.name} className="flex min-w-0 items-center gap-1 text-xs text-zp-secondary">
-                    <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: folderColor(folder.color).swatch }} />
+                    {!paper.pdf_path?.trim() && (
+                      <span className="chip chip-warn">
+                        缺少 PDF
+                      </span>
+                    )}
+                    {props.parsingId === paper.id && (
+                      <span className="chip chip-info">
+                        <Loader2 className="icon animate-spin" />
+                        解析中
+                      </span>
+                    )}
+                    {paper.parse_status === "failed" && (
+                      <span className="chip chip-error">
+                        解析失败
+                      </span>
+                    )}
+                    <IconTooltip label={paper.starred ? "取消收藏" : "收藏论文"} className={cn("star", paper.starred && "is-on")}>
+                      <button
+                        type="button"
+                        aria-label={paper.starred ? "取消收藏" : "收藏论文"}
+                        aria-pressed={paper.starred}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          props.onToggleStar(paper);
+                        }}
+                      >
+                        <Star className="icon" />
+                      </button>
+                    </IconTooltip>
+                  </span>
+                  <span className="title-meta">{meta}</span>
+                  <span className={cn("progress", status === "reading" && progress == null && "is-indeterminate")}>
+                    {progress != null ? <i style={{ width: `${Math.round(progress * 100)}%` }} /> : <i />}
+                  </span>
+                </span>
+              </span>
+              <span className="col-venue" role="cell">{paper.venue || "—"}</span>
+              <span className="col-folder" role="cell">
+                {paperFolders.length === 0 ? <span className="is-none">—</span> : paperFolders.slice(0, 2).map((folder) => (
+                  <span key={folder.id} title={folder.name} className="folder-chip">
+                    <i style={{ "--c": folderColor(folder.color).swatch } as CSSProperties} />
                     <span className="truncate">{folder.name}</span>
                   </span>
                 ))}
-              </div>
-              <span className="truncate text-xs text-zp-quaternary">{paper.last_read_at ? formatTime(paper.last_read_at) : "—"}</span>
-              <IconTooltip label="更多操作"><MenuPrimitive.Root>
-                <MenuPrimitive.Trigger render={<button type="button" aria-label="更多操作" onClick={(event) => event.stopPropagation()} className="flex h-7 w-7 items-center justify-center rounded-md text-zp-quaternary opacity-0 hover:bg-white hover:text-zp-primary group-hover:opacity-100 focus-visible:opacity-100 dark:hover:bg-zp-surface"><MoreHorizontal className="h-4 w-4" /></button>} />
+              </span>
+              <span className="col-read" role="cell">{paper.last_read_at ? formatTime(paper.last_read_at) : "—"}</span>
+              <span className="col-more" role="cell"><IconTooltip label="更多操作"><MenuPrimitive.Root>
+                <MenuPrimitive.Trigger render={<button type="button" aria-label="更多操作" onClick={(event) => event.stopPropagation()} className="icon-btn"><MoreHorizontal className="icon" /></button>} />
                 <MenuPrimitive.Portal>
-                  <MenuPrimitive.Positioner align="end" sideOffset={4} className="isolate z-50">
-                    <MenuPrimitive.Popup className="z-50 min-w-44 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none">
+                  <MenuPrimitive.Positioner align="end" sideOffset={4} className={MENU_POSITIONER}>
+                    <MenuPrimitive.Popup className={MENU_POPUP}>
                       <PaperMenuItems
                         Item={MenuPrimitive.Item}
                         actions={actions}
@@ -207,11 +239,11 @@ export function PaperTable(props: PaperTableProps) {
                     </MenuPrimitive.Popup>
                   </MenuPrimitive.Positioner>
                 </MenuPrimitive.Portal>
-              </MenuPrimitive.Root></IconTooltip>
+              </MenuPrimitive.Root></IconTooltip></span>
               </ContextMenuPrimitive.Trigger>
               <ContextMenuPrimitive.Portal>
-                <ContextMenuPrimitive.Positioner alignOffset={4} className="isolate z-50">
-                  <ContextMenuPrimitive.Popup className="z-50 min-w-44 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none">
+                <ContextMenuPrimitive.Positioner alignOffset={4} className={MENU_POSITIONER}>
+                  <ContextMenuPrimitive.Popup className={CONTEXT_MENU_POPUP}>
                     <PaperMenuItems
                       Item={ContextMenuPrimitive.Item}
                       actions={actions}

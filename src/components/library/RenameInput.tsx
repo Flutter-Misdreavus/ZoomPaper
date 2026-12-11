@@ -27,7 +27,7 @@ export function RenameInput({ initialValue, onCommit, onCancel, width = 180 }: P
       ref={ref}
       defaultValue={initialValue}
       style={{ width }}
-      className="h-6 px-1.5 text-sm font-medium"
+      className="rename-input"
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
