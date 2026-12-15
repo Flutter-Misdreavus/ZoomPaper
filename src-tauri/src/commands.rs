@@ -139,12 +139,91 @@ pub fn get_settings() -> Result<Settings, String> {
 }
 
 #[tauri::command]
-pub fn update_settings(new_settings: Settings) -> Result<Settings, String> {
+pub fn update_settings(mut new_settings: Settings) -> Result<Settings, String> {
     if new_settings.workflow.parse_concurrency == 0 {
         return Err("同时解析论文数必须为正整数".into());
     }
+    let provider = new_settings.web_search_provider.trim().to_lowercase();
+    new_settings.web_search_provider = if provider.is_empty() {
+        "auto".to_string()
+    } else {
+        provider
+    };
+    if !matches!(
+        new_settings.web_search_provider.as_str(),
+        "none" | "auto" | "deepseek" | "anthropic"
+    ) {
+        return Err("联网搜索 Provider 必须是 none / auto / deepseek / anthropic".into());
+    }
+    if !(1..=50).contains(&new_settings.web_search_count) {
+        return Err("联网搜索返回条数需在 1-50 之间".into());
+    }
     new_settings.save().map_err(|e| e.to_string())?;
     Ok(new_settings)
+}
+
+/// 联网搜索测试结果（设置页「测试搜索」使用）。
+#[derive(Debug, Clone, Serialize)]
+pub struct WebSearchPreviewSource {
+    pub title: String,
+    pub url: String,
+    pub snippet: String,
+    pub site_name: Option<String>,
+    pub published_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct WebSearchPreview {
+    pub provider: String,
+    pub elapsed_ms: u64,
+    pub sources: Vec<WebSearchPreviewSource>,
+}
+
+/// 设置页「测试搜索」：用当前已保存的配置发起一次真实搜索，验证 Key / 网络 / 额度。
+#[tauri::command]
+pub async fn test_web_search(query: String) -> Result<WebSearchPreview, String> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Err("请输入测试搜索词".into());
+    }
+    if query.chars().count() > 128 {
+        return Err("搜索词最多 128 个字符".into());
+    }
+    let settings = Settings::load().map_err(|e| e.to_string())?;
+    let config = settings.web_search_config().ok_or_else(|| {
+        "联网搜索未配置：请添加并启用 DeepSeek 或 Anthropic Provider，并在「联网搜索」中选择 Provider"
+            .to_string()
+    })?;
+    let http = reqwest::Client::new();
+    let started = std::time::Instant::now();
+    let result = crate::agent::web::search(&http, &config, query, config.count).await?;
+    let elapsed_ms = started
+        .elapsed()
+        .as_millis()
+        .min(u128::from(u64::MAX)) as u64;
+    let sources = result
+        .sources
+        .into_iter()
+        .map(|source| WebSearchPreviewSource {
+            title: source.title.unwrap_or_else(|| source.url.clone()),
+            url: source.url,
+            snippet: source
+                .snippet
+                .or_else(|| {
+                    source
+                        .summary
+                        .map(|summary| crate::qa::truncate(&summary, 240))
+                })
+                .unwrap_or_default(),
+            site_name: source.site_name,
+            published_at: source.published_at,
+        })
+        .collect();
+    Ok(WebSearchPreview {
+        provider: result.provider,
+        elapsed_ms,
+        sources,
+    })
 }
 
 /// JSON 高级主题（nuclear 式）：用户放在 `<app_data>/themes/*.json` 的自定义配色文件。
@@ -292,7 +371,7 @@ const PAPER_SELECT: &str = "
            p.finished_at,
            (SELECT COALESCE(SUM(rs.seconds), 0) FROM reading_sessions rs WHERE rs.paper_id = p.id),
            p.source_url, p.github_url, p.venue, p.deleted_at, p.source_icon_url,
-           p.title_zh, p.abstract_zh,
+           p.title_zh, p.abstract_zh, p.doi, p.year,
            GROUP_CONCAT(pf.folder_id),
            p.parse_engine
     FROM papers p
@@ -300,7 +379,7 @@ const PAPER_SELECT: &str = "
 ";
 
 fn row_to_paper(row: &rusqlite::Row) -> rusqlite::Result<Paper> {
-    let folder_ids: Option<String> = row.get(21)?;
+    let folder_ids: Option<String> = row.get(23)?;
     let folder_ids = folder_ids
         .map(|s| {
             s.split(',')
@@ -329,10 +408,12 @@ fn row_to_paper(row: &rusqlite::Row) -> rusqlite::Result<Paper> {
         source_url: row.get(14)?,
         github_url: row.get(15)?,
         venue: row.get(16)?,
+        doi: row.get(21)?,
+        year: row.get(22)?,
         deleted_at: row.get(17)?,
         source_icon_url: row.get(18)?,
         folder_ids,
-        parse_engine: row.get(22)?,
+        parse_engine: row.get("parse_engine")?,
     })
 }
 
@@ -645,6 +726,8 @@ fn import_pdf_inner_with_metadata(
         venue: venue
             .and_then(normalize_venue)
             .or_else(|| source_url.and_then(infer_venue_from_source)),
+        doi: None,
+        year: None,
         deleted_at: None,
         source_icon_url: source_icon_url.and_then(|raw| {
             reqwest::Url::parse(raw.trim())
@@ -660,8 +743,8 @@ fn import_pdf_inner_with_metadata(
     let conn = db.conn();
     conn.execute(
         "INSERT INTO papers (id, title, authors, abstract, pdf_path, md_path, \
-         blog_md_path, created_at, last_read_at, reading_status, parse_status, starred, source_url, github_url, venue, source_icon_url) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+         blog_md_path, created_at, last_read_at, reading_status, parse_status, starred, source_url, github_url, venue, source_icon_url, doi, year) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
         params![
             &paper.id,
             &paper.title,
@@ -679,6 +762,8 @@ fn import_pdf_inner_with_metadata(
             paper.github_url,
             paper.venue,
             paper.source_icon_url,
+            paper.doi,
+            paper.year,
         ],
     )
     .map_err(|e| e.to_string())?;
@@ -866,7 +951,7 @@ fn venue_from_text(text: &str) -> Option<String> {
     })
 }
 
-fn normalize_venue(raw: &str) -> Option<String> {
+pub(crate) fn normalize_venue(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;
@@ -1168,13 +1253,9 @@ fn import_browser_download_inner(
         }
     }
     if let Ok(paper) = &result {
-        if Settings::load()
-            .map_err(|e| e.to_string())?
-            .workflow
-            .auto_parse
-            && paper.parse_status != "ready"
-        {
-            crate::jobs::enqueue(&db, &paper.id, "parse")?;
+        let workflow = Settings::load().map_err(|e| e.to_string())?.workflow;
+        if workflow.auto_parse && paper.parse_status != "ready" {
+            enqueue_parse(&db, &paper.id, workflow.engine())?;
         }
     }
     result
@@ -1310,13 +1391,9 @@ async fn import_pdf_url_inner(
         }
     }
     if let Ok(paper) = &result {
-        if Settings::load()
-            .map_err(|e| e.to_string())?
-            .workflow
-            .auto_parse
-            && paper.parse_status != "ready"
-        {
-            crate::jobs::enqueue(&db, &paper.id, "parse")?;
+        let workflow = Settings::load().map_err(|e| e.to_string())?.workflow;
+        if workflow.auto_parse && paper.parse_status != "ready" {
+            enqueue_parse(&db, &paper.id, workflow.engine())?;
         }
     }
     result
@@ -1442,7 +1519,7 @@ async fn refresh_publication_with_cache(
         record.venue = record.venue.as_deref().and_then(normalize_venue);
         let conn = db.conn();
         // Keep specific page metadata. DOI may replace only missing or repository labels.
-        conn.execute("UPDATE papers SET venue = CASE WHEN venue IS NULL OR trim(venue) = '' OR lower(venue) IN ('arxiv', 'openreview') THEN COALESCE(?2, venue) ELSE venue END, authors = CASE WHEN authors IS NULL OR authors = '[]' OR trim(authors) = '' THEN COALESCE(?3, authors) ELSE authors END WHERE id = ?1", params![paper_id, &record.venue, &record.authors]).map_err(|e| e.to_string())?;
+        conn.execute("UPDATE papers SET venue = CASE WHEN venue IS NULL OR trim(venue) = '' OR lower(venue) IN ('arxiv', 'openreview') THEN COALESCE(?2, venue) ELSE venue END, authors = CASE WHEN authors IS NULL OR authors = '[]' OR trim(authors) = '' THEN COALESCE(?3, authors) ELSE authors END, doi = COALESCE(NULLIF(trim(doi), ''), ?4), year = COALESCE(year, ?5) WHERE id = ?1", params![paper_id, &record.venue, &record.authors, &record.doi, record.year]).map_err(|e| e.to_string())?;
         // Remember the actual saved venue, including more specific browser metadata.
         record.venue = conn
             .query_row("SELECT venue FROM papers WHERE id = ?1", [paper_id], |r| {
@@ -1486,20 +1563,12 @@ pub async fn parse_pdf(
     paper_id: String,
     on_progress: tauri::ipc::Channel<crate::ai::mineru::ParseProgress>,
 ) -> Result<Paper, String> {
+    ensure_parseable_pdf(&db, &paper_id)?;
     let engine = Settings::load()
         .map_err(|e| e.to_string())?
         .workflow
         .engine();
-    if engine == crate::settings::PARSE_ENGINE_LOCAL {
-        begin_local_parse(&db, &paper_id)?;
-        let _ = on_progress.send(crate::ai::mineru::ParseProgress {
-            stage: "queued".into(),
-            extracted_pages: None,
-            total_pages: None,
-        });
-        return get_paper_inner(&db, &paper_id);
-    }
-    crate::jobs::enqueue(&db, &paper_id, "parse")?;
+    enqueue_parse(&db, &paper_id, engine)?;
     let _ = on_progress.send(crate::ai::mineru::ParseProgress {
         stage: "queued".into(),
         extracted_pages: None,
@@ -1508,12 +1577,39 @@ pub async fn parse_pdf(
     get_paper_inner(&db, &paper_id)
 }
 
+/// 手动解析和各导入入口共用同一规则，只有明确选择 MinerU 才提交云端任务。
+pub(crate) fn enqueue_parse(db: &Db, paper_id: &str, engine: &str) -> Result<(), String> {
+    if engine == crate::settings::PARSE_ENGINE_MINERU {
+        crate::jobs::enqueue(db, paper_id, "parse").map(|_| ())
+    } else {
+        begin_local_parse(db, paper_id)
+    }
+}
+
+fn ensure_parseable_pdf(db: &Db, paper_id: &str) -> Result<(), String> {
+    let pdf_path: String = db
+        .conn()
+        .query_row(
+            "SELECT pdf_path FROM papers WHERE id=?1 AND deleted_at IS NULL",
+            [paper_id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "论文不存在或已在回收站".to_string())?;
+    if pdf_path.trim().is_empty() {
+        return Err("论文缺少 PDF，请先在详情中补挂 PDF".to_string());
+    }
+    Ok(())
+}
+
 /// 排队一次本机正文提取（不需要进度通道）。
 ///
 /// `parse_pdf` 带 Channel 参数只是历史遗留的进度回传方式，实际进度走任务表；
 /// 自动化脚本与「重试解析」直接调用这个命令即可。
 #[tauri::command]
 pub fn start_local_parse(db: State<'_, Db>, paper_id: String) -> Result<Paper, String> {
+    ensure_parseable_pdf(&db, &paper_id)?;
     begin_local_parse(&db, &paper_id)?;
     get_paper_inner(&db, &paper_id)
 }
@@ -5135,11 +5231,11 @@ mod tests {
         // 开 → 原样
         let on = effective_settings(&s, true);
         assert_eq!(on.web_search_provider, "auto");
-        assert!(on.web_search_available().is_some());
+        assert!(on.web_search_config().is_some());
         // 关 → provider 置 none，工具不可注册
         let off = effective_settings(&s, false);
         assert_eq!(off.web_search_provider, "none");
-        assert!(off.web_search_available().is_none());
+        assert!(off.web_search_config().is_none());
         // 不改动原设置
         assert_eq!(s.web_search_provider, "auto");
     }

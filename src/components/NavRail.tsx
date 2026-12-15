@@ -1,17 +1,20 @@
 /**
  * 左侧导航栏（NavRail）：56px 图标导航，黑白灰体系。
- * 当前项以左侧 3px 竖线标识（非背景块）；hover 时图标变 primary。
+ * 当前项用 is-active 标识；外观（竖线 / 底色）由主题文件决定。
  */
 import {
   BookOpen,
   CalendarDays,
   MessageSquare,
   CircleHelp,
+  Moon,
   Search,
+  Sun,
   Settings as SettingsIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
+import { setUi, useUi } from "@/lib/uiTheme";
 
 export type NavItem = "library" | "timeline" | "search" | "ask" | "help" | "settings";
 
@@ -30,16 +33,14 @@ interface Props {
 }
 
 export function NavRail({ active, onSelect }: Props) {
+  const { mode } = useUi();
   return (
-    <nav className={cn(
-      "flex w-14 shrink-0 flex-col items-center border-r border-zp-border py-4",
-      active === "ask" ? "theme-ask-nav bg-[#edf3eb] dark:bg-[#202b24]" : "bg-background"
-    )}>
-      {/* Logo：32×32 圆角矩形，深色填充 + 白色首字母 */}
-      <div className="mb-6 flex h-8 w-8 select-none items-center justify-center rounded-lg bg-zp-primary text-sm font-semibold text-white">
+    <nav className={cn("nav-rail", active === "ask" && "is-ask")} aria-label="主导航">
+      {/* Logo：圆角矩形，首字母 */}
+      <div className="logo" aria-hidden="true">
         Z
       </div>
-      <div className="flex flex-col gap-1">
+      <div className="nav-items">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = active === item.name;
@@ -47,22 +48,25 @@ export function NavRail({ active, onSelect }: Props) {
             <IconTooltip key={item.name} label={item.label} side="right"><button
               type="button"
               aria-label={item.label}
+              aria-current={isActive ? "page" : undefined}
               onClick={() => onSelect(item.name)}
-              className={cn(
-                "pressable relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors",
-                isActive
-                  ? "text-zp-primary"
-                  : "text-zp-tertiary hover:bg-zp-surface-hover hover:text-zp-primary"
-              )}
+              className={cn("nav-item", isActive && "is-active")}
             >
-              {isActive && (
-                <span className="absolute -left-2 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-sm bg-zp-primary" />
-              )}
-              <Icon className="h-5 w-5" strokeWidth={1.8} />
+              <Icon className="icon" strokeWidth={1.8} />
             </button></IconTooltip>
           );
         })}
       </div>
+      {/* 明暗切换 */}
+      <button
+        type="button"
+        className="nav-item nav-theme"
+        aria-label="切换深色 / 浅色"
+        title="切换深色 / 浅色"
+        onClick={() => setUi({ mode: mode === "dark" ? "light" : "dark" })}
+      >
+        {mode === "dark" ? <Sun className="icon" /> : <Moon className="icon" />}
+      </button>
     </nav>
   );
 }

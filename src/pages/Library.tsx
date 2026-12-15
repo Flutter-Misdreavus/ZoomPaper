@@ -43,6 +43,7 @@ import {
   type ParseProgress,
   type ReadingPlan,
   type ReadingStatus,
+  attachPaperPdf,
 } from "@/lib/api";
 import type { LibraryView } from "@/lib/folders";
 
@@ -180,7 +181,7 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
     const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     if (words.length) {
       list = list.filter((p) => {
-        const haystack = `${p.title} ${p.venue ?? ""} ${p.authors ?? ""} ${p.abstract ?? ""} ${p.title_zh ?? ""} ${p.abstract_zh ?? ""}`.toLocaleLowerCase();
+        const haystack = `${p.title} ${p.venue ?? ""} ${p.authors ?? ""} ${p.abstract ?? ""} ${p.title_zh ?? ""} ${p.abstract_zh ?? ""} ${p.doi ?? ""} ${p.year ?? ""}`.toLocaleLowerCase();
         return words.every((word) => haystack.includes(word));
       });
     }
@@ -401,6 +402,16 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
     }
   }
 
+  function openPaperGuarded(paperId: string) {
+    const paper = papers.find((item) => item.id === paperId);
+    if (paper && !paper.pdf_path?.trim()) {
+      setFocusedPaperId(paperId);
+      setNotice("这篇论文缺少 PDF，请在详情中补挂 PDF 后再阅读");
+      return;
+    }
+    onOpenPaper(paperId);
+  }
+
   async function handleExportNotes() {
     const paper = selectedPapers[0];
     if (selectedPapers.length !== 1 || !paper) return;
@@ -430,6 +441,24 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
     } finally {
       setParsingId(null);
       clearParseProgress(paperId);
+    }
+  }
+
+  async function handleAttachPdf(paper: Paper) {
+    const selected = await open({
+      multiple: false,
+      filters: [{ name: "PDF", extensions: ["pdf"] }],
+    });
+    if (typeof selected !== "string") return;
+    const replace = Boolean(paper.pdf_path?.trim());
+    if (replace && !window.confirm("替换 PDF 可能导致已有标注位置偏移。确定继续吗？")) return;
+    setError(null);
+    try {
+      const updated = await attachPaperPdf(paper.id, selected, replace);
+      setPapers((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      setNotice(replace ? "PDF 已替换，可重新解析" : "PDF 已补挂，可开始解析");
+    } catch (e) {
+      setError(String(e));
     }
   }
 
@@ -649,7 +678,7 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
         onDropPapers={(ids, fid) => void handleDropPapers(ids, fid)}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col bg-zp-surface">
+      <div className="content">
         <TopBar
           title={title}
           count={visiblePapers.length}
@@ -669,16 +698,16 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
           onEmptyTrash={papers.some((paper) => paper.deleted_at != null) ? () => setEmptyTrashConfirm(true) : undefined}
         />
 
-        <div className="flex min-h-0 flex-1">
-          <div className="flex min-w-0 flex-1 flex-col">
+        <div className="workspace">
+          <div className="list-area">
         {continuePaper && selectedSize === 0 && layout === "grid" && (
           <button
             type="button"
-            onClick={() => onOpenPaper(continuePaper.id)}
-            className="pressable mx-4 mt-3 flex items-center justify-between rounded-xl border border-zp-border bg-zp-surface px-4 py-2.5 text-left transition-colors hover:bg-zp-surface-hover dark:bg-zp-surface"
+            onClick={() => openPaperGuarded(continuePaper.id)}
+            className="continue-banner"
           >
-            <span className="min-w-0 truncate text-sm font-medium text-zp-primary">{continuePaper.title}</span>
-            <span className="ml-4 flex shrink-0 items-center gap-1 text-xs text-zp-tertiary">继续阅读 <ArrowRight className="h-3.5 w-3.5" /></span>
+            <span className="min-w-0 truncate">{continuePaper.title}</span>
+            <span className="flex shrink-0 items-center">继续阅读 <ArrowRight className="icon" /></span>
           </button>
         )}
 
@@ -699,7 +728,7 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
         </AnimatePresence>
 
         <div
-          className={`min-h-0 flex-1 overflow-auto ${layout === "grid" ? "px-4 py-4" : "bg-card dark:bg-zp-surface"}`}
+          className="list-scroll"
           onClick={(event) => {
             const target = event.target as HTMLElement;
             if (target.closest("[data-paper-item], button, a, input, textarea, select, [role='menuitem']")) return;
@@ -713,25 +742,25 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
           }}
         >
           {error && (
-            <div className="m-3 whitespace-pre-wrap rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            <div className="banner banner-error">
               {error}
             </div>
           )}
           {notice && !error && (
-            <div className="m-3 rounded-md border border-zp-border bg-card px-4 py-3 text-sm text-zp-secondary dark:bg-zp-surface">
-              <span>{notice}</span><button type="button" aria-label="关闭提示" className="float-right ml-3" onClick={() => setNotice(null)}>×</button>
+            <div className="banner banner-notice">
+              <span>{notice}</span><button type="button" aria-label="关闭提示" className="banner-close" onClick={() => setNotice(null)}>×</button>
             </div>
           )}
 
           {loading ? (
-            <div className={layout === "grid" ? "grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4" : "space-y-px p-2"}>
+            <div className={layout === "grid" ? "paper-grid" : "skeleton-list"}>
               {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className={layout === "grid" ? "h-32 w-full rounded-[10px]" : "h-10 w-full rounded"} />
+                <Skeleton key={i} className={layout === "grid" ? "skeleton-card" : "skeleton-row"} />
               ))}
             </div>
           ) : visiblePapers.length === 0 ? (
             query.trim() || filter !== "all"
-              ? <div className="py-24 text-center text-sm text-zp-quaternary">没有匹配的论文</div>
+              ? <div className="empty-text">没有匹配的论文</div>
               : <div className="h-full" aria-label="空论文列表" />
           ) : view.type === "trash" ? (
             <TrashList papers={visiblePapers} onRestore={(paper) => void handleRestorePaper(paper)} onDelete={setPermanentDeleteTarget} />
@@ -750,7 +779,7 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
               onToggle={toggle}
               onSelectionDragStart={selectionDrag.start}
               onSelectionDragEnter={selectionDrag.enter}
-              onOpen={onOpenPaper}
+              onOpen={openPaperGuarded}
               onRename={(paper) => setRenaming({ kind: "paper", id: paper.id })}
               renamingId={renaming?.kind === "paper" ? renaming.id : null}
               onCommitRename={handleCommitPaperRename}
@@ -785,7 +814,7 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
                   onToggle={toggle}
                   onSelectionDragStart={selectionDrag.start}
                   onSelectionDragEnter={selectionDrag.enter}
-                  onOpen={onOpenPaper}
+                  onOpen={openPaperGuarded}
                   onStartRename={(p) => setRenaming({ kind: "paper", id: p.id })}
                   onCommitRename={handleCommitPaperRename}
                   onCancelRename={() => setRenaming(null)}
@@ -816,10 +845,11 @@ export function Library({ onOpenPaper, onOpenPapers, refreshSignal = 0, jobs = [
               paper={focusedPaper}
               folders={folders}
               onClose={() => setFocusedPaperId(null)}
-              onOpen={() => onOpenPaper(focusedPaper.id)}
+              onOpen={() => openPaperGuarded(focusedPaper.id)}
               onToggleStar={() => void handleToggleStar(focusedPaper)}
               onPickFolder={() => handlePickFolder(focusedPaper)}
               onParse={() => handleParse(focusedPaper.id)}
+              onAttachPdf={() => void handleAttachPdf(focusedPaper)}
               onTranslated={handleMetadataTranslated}
             />
           )}

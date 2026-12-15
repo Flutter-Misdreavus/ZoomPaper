@@ -3,7 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { SettingsPage } from '@/pages/Settings';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), add: vi.fn(), update: vi.fn(), remove: vi.fn() }));
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/api')>(),
+  listFolders: async () => [],
   getSettings: mocks.get, addProvider: mocks.add, updateProvider: mocks.update, deleteProvider: mocks.remove,
   setActiveProvider: vi.fn(), updateSettings: vi.fn(), listCustomThemes: async () => [],
   getThemesDir: async () => '/test/themes', listPapers: async () => [], listJobs: async () => [],

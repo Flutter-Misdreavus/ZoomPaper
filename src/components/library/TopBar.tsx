@@ -1,12 +1,13 @@
 /**
- * 顶部栏（TopBar）：标题 + 论文数量 + 搜索框 + 排序下拉 + 导入按钮。
- * 高度 64px（含 16px padding），底边 1px 边框。
+ * 顶部栏（TopBar）：标题 + 论文数量 + 搜索框 + 筛选 / 排序下拉 + 布局切换 + 多选 + 导入。
  * 搜索为标题/作者/摘要即时过滤（纯客户端）；按 `/` 或 ⌘/Ctrl F 可聚焦搜索框。
+ * 外观由主题文件决定。
  */
 import { useEffect, useRef } from "react";
 import { LayoutGrid, List, ListChecks, Loader2, Search as SearchIcon, Trash2, Upload, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -86,50 +87,49 @@ export function TopBar({
   }, []);
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-zp-border bg-white px-3 dark:bg-zp-surface">
-      <div className="flex min-w-0 items-baseline gap-2.5">
-        <h1 className="truncate text-[17px] leading-[1.3] font-medium text-zp-primary">
-          {title}
-        </h1>
-        <span className="shrink-0 text-[13px] tabular-nums text-zp-quaternary">
+    <header className={cn("top-bar", trashMode && "is-trash")}>
+      <div className="top-title">
+        <h1>{title}</h1>
+        <span className="top-count">
           {count} 篇
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="top-controls">
         {trashMode && (
-          <button type="button" onClick={onEmptyTrash} disabled={!onEmptyTrash} className="flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-40">
-            <Trash2 className="h-3.5 w-3.5" />
+          <button type="button" onClick={onEmptyTrash} disabled={!onEmptyTrash} className="btn-danger">
+            <Trash2 className="icon" />
             清空回收站
           </button>
         )}
         {/* 搜索框：标题/作者即时过滤 */}
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-zp-quaternary" />
+        <div className={cn("search", query && "has-query")}>
+          <SearchIcon className="icon search-icon" />
           <Input
             ref={searchRef}
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
-            placeholder=""
+            placeholder="搜索标题、作者、期刊"
             aria-label="搜索论文"
-            className="h-8 w-36 rounded-md border-zp-border bg-zp-surface pl-8 pr-8 shadow-none min-[1100px]:w-64"
+            className="search-input"
           />
+          <kbd className="search-kbd">/</kbd>
           {query && (
-            <IconTooltip label="清空搜索" className="absolute top-1/2 right-2 -translate-y-1/2">
+            <IconTooltip label="清空搜索">
             <button
               type="button"
               aria-label="清空搜索"
               onClick={() => onQueryChange("")}
-              className="pressable flex h-5 w-5 items-center justify-center rounded-full text-zp-quaternary transition-colors hover:bg-zp-surface-hover hover:text-zp-primary"
+              className="search-clear"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="icon" />
             </button>
             </IconTooltip>
           )}
         </div>
 
         {!trashMode && <Select value={filter} onValueChange={(v) => onFilterChange(v as PaperFilter)}>
-          <SelectTrigger className="h-8 w-24 border-zp-border shadow-none" aria-label="筛选论文">
+          <SelectTrigger className={cn("control control-select", filter !== "all" && "is-filtered")} aria-label="筛选论文">
             <span className="flex-1 text-left">{FILTER_LABELS[filter]}</span>
           </SelectTrigger>
           <SelectContent>
@@ -137,7 +137,7 @@ export function TopBar({
           </SelectContent>
         </Select>}
         <Select value={sortBy} onValueChange={(v) => onSortChange(v as SortBy)}>
-          <SelectTrigger className="h-8 w-32 border-zp-border shadow-none" aria-label="排序方式">
+          <SelectTrigger className="control control-select" aria-label="排序方式">
             <span className="flex-1 text-left">{SORT_LABELS[sortBy]}</span>
           </SelectTrigger>
           <SelectContent>
@@ -148,15 +148,16 @@ export function TopBar({
             ))}
           </SelectContent>
         </Select>
-        <div className="flex items-center rounded-md border border-zp-border bg-zp-surface p-0.5">
-          <IconTooltip label="列表视图"><button type="button" aria-label="列表视图" onClick={() => onLayoutChange("list")} className={`flex h-6 w-7 items-center justify-center rounded ${layout === "list" ? "bg-white text-zp-primary shadow-sm dark:bg-zp-surface-active" : "text-zp-quaternary"}`}><List className="h-3.5 w-3.5" /></button></IconTooltip>
-          <IconTooltip label="卡片视图"><button type="button" aria-label="卡片视图" onClick={() => onLayoutChange("grid")} className={`flex h-6 w-7 items-center justify-center rounded ${layout === "grid" ? "bg-white text-zp-primary shadow-sm dark:bg-zp-surface-active" : "text-zp-quaternary"}`}><LayoutGrid className="h-3.5 w-3.5" /></button></IconTooltip>
+        <div className="seg" role="group" aria-label="布局">
+          <IconTooltip label="列表视图"><button type="button" aria-label="列表视图" aria-pressed={layout === "list"} onClick={() => onLayoutChange("list")} className={cn(layout === "list" && "is-active")}><List className="icon" /></button></IconTooltip>
+          <IconTooltip label="卡片视图"><button type="button" aria-label="卡片视图" aria-pressed={layout === "grid"} onClick={() => onLayoutChange("grid")} className={cn(layout === "grid" && "is-active")}><LayoutGrid className="icon" /></button></IconTooltip>
         </div>
         {!trashMode && <IconTooltip label={selectionMode ? "退出多选（Esc）" : "多选论文（也可长按论文）"}>
-          <button type="button" aria-label={selectionMode ? "退出多选" : "多选论文"} aria-pressed={selectionMode} onClick={onToggleSelectionMode} className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${selectionMode ? "bg-zp-primary text-white" : "text-zp-quaternary hover:bg-zp-surface-hover hover:text-zp-primary"}`}><ListChecks className="h-4 w-4" /></button>
+          <button type="button" aria-label={selectionMode ? "退出多选" : "多选论文"} aria-pressed={selectionMode} onClick={onToggleSelectionMode} className={cn("icon-btn", selectionMode && "is-active")}><ListChecks className="icon" /></button>
         </IconTooltip>}
-        {!trashMode && <IconTooltip label={importing ? "正在导入论文" : "导入论文"}><button type="button" onClick={onImport} disabled={importing} aria-label="导入论文" className="flex h-8 w-8 items-center justify-center rounded-md bg-zp-primary text-white transition-opacity hover:opacity-90 disabled:opacity-50">
-          {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+        {!trashMode && <IconTooltip label={importing ? "正在导入论文" : "导入论文"}><button type="button" onClick={onImport} disabled={importing} aria-label="导入论文" className="btn-import">
+          {importing ? <Loader2 className="icon animate-spin" /> : <Upload className="icon" />}
+          <span className="btn-label">导入</span>
         </button></IconTooltip>}
       </div>
     </header>

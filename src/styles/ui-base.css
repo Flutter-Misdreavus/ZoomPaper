@@ -1,0 +1,650 @@
+/* 论文库基础结构（ui-base.css）
+   只写布局：不写颜色、背景、边框色、阴影、圆角、字重。
+   三份主题文件（ui-a / ui-b / ui-c.css）在它之后决定外观；
+   三份都不写时，论文库仍应是一个布局正确的线框。
+
+   约定：组件里只保留结构性 Tailwind 类（flex / min-w-0 / overflow-* / shrink-0 / relative 等），
+   尺寸、间距、定位统一放在这里，按语义 class 取。 */
+
+[hidden] { display: none !important; }
+
+.icon { width: 16px; height: 16px; flex: none; display: block; }
+
+:root {
+  /* 表格列模板：主题文件会按风格覆盖 */
+  --cols: minmax(0, 1fr) minmax(120px, 0.42fr) 164px 96px 36px;
+  --cols-select: 30px minmax(0, 1fr) minmax(120px, 0.42fr) 164px 96px 36px;
+}
+
+/* ---------- 图标导航 ---------- */
+
+.nav-rail {
+  width: var(--nav-w, 56px);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 0 12px;
+}
+
+.logo {
+  width: 30px;
+  height: 30px;
+  margin-bottom: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.nav-items { display: flex; flex-direction: column; gap: 4px; }
+
+.nav-item {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+.nav-item .icon { width: 18px; height: 18px; }
+.nav-theme { margin-top: auto; }
+
+/* ---------- 文件夹侧栏 ---------- */
+
+.folder-sidebar {
+  position: relative;
+  width: var(--sidebar-w, 212px);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  overflow: hidden;
+}
+
+.sidebar-section + .sidebar-section { margin-top: 14px; }
+
+.sidebar-label { padding: 0 8px 4px; font-size: 11px; font-weight: 600; }
+
+.side-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  text-align: left;
+}
+
+.side-icon { flex: none; width: 18px; display: grid; place-items: center; }
+
+.side-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-count { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.side-tag { flex: none; height: 16px; padding: 0 5px; border-radius: 4px; font-size: 10px; line-height: 16px; }
+
+.folder-row { padding-left: calc(4px + var(--depth, 0) * 14px); }
+
+.folder-twisty {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+}
+.folder-twisty .icon { width: 12px; height: 12px; }
+.folder-twisty.is-open { transform: rotate(90deg); }
+
+.folder-icon { flex: none; display: grid; place-items: center; color: var(--c); }
+.folder-icon .icon { width: 16px; height: 16px; }
+
+.sidebar-add {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+
+/* ---------- 内容区与工具栏 ---------- */
+
+.content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.workspace { flex: 1; min-height: 0; display: flex; }
+
+.list-area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.list-scroll { flex: 1; min-height: 0; overflow: auto; }
+
+.top-bar {
+  height: 52px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 0 18px;
+}
+
+.top-title {
+  flex: none;
+  max-width: 40%;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.top-title h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+}
+.top-count { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.top-controls { flex: none; margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+.search {
+  position: relative;
+  flex: 0 1 220px;
+  min-width: 120px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+}
+.search-icon { width: 14px; height: 14px; margin-left: 8px; }
+/* 搜索输入框：去掉共享 Input 组件自带的外观类留下的框线与内边距 */
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+}
+.search-kbd {
+  flex: none;
+  margin-right: 7px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 15px;
+}
+.search-clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.search-clear .icon { width: 10px; height: 10px; }
+
+.control {
+  height: 28px;
+  padding: 0 8px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 7px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.seg { display: inline-flex; padding: 2px; border-radius: 8px; }
+.seg button {
+  width: 30px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+.seg button .icon { width: 15px; height: 15px; }
+.seg-lang button { width: auto; padding: 0 11px; font-size: 12px; }
+
+.icon-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+}
+
+.btn-import {
+  height: 28px;
+  padding: 0 11px 0 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 7px;
+  font-weight: 500;
+}
+.btn-import .icon { width: 14px; height: 14px; }
+
+.btn-danger {
+  height: 28px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.btn-danger .icon { width: 14px; height: 14px; }
+.btn-danger:disabled { opacity: 0.4; }
+
+/* ---------- 横幅、骨架屏、空状态 ---------- */
+
+.continue-banner {
+  flex: none;
+  margin: 12px 16px 0;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.banner {
+  margin: 12px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.banner-error { white-space: pre-wrap; }
+.banner-close { margin-left: auto; }
+
+.skeleton-list { display: flex; flex-direction: column; gap: 1px; padding: 8px; }
+.skeleton-row { height: 40px; }
+.skeleton-card { height: 128px; }
+
+.empty-text { padding: 96px 0; text-align: center; }
+
+/* ---------- 列表 ---------- */
+
+.paper-table { min-width: 760px; }
+
+.paper-head,
+.paper-row {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  column-gap: 12px;
+  padding: 0 8px 0 14px;
+}
+.paper-table.is-selecting .paper-head,
+.paper-table.is-selecting .paper-row { grid-template-columns: var(--cols-select); }
+
+.paper-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 26px;
+  font-size: 11px;
+}
+
+.col-check { display: flex; justify-content: center; }
+
+.paper-row { min-height: 36px; cursor: default; outline: none; }
+
+.checkbox {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.checkbox .icon { width: 11px; height: 11px; }
+.is-checked .checkbox { box-shadow: none; }
+
+.col-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.title-stack { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.title-line { display: flex; align-items: center; gap: 7px; min-width: 0; }
+
+.paper-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.status-ring {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  opacity: calc(0.25 + var(--p, 0) * 0.75);
+}
+
+.title-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+.title-meta:empty { display: none; }
+
+.progress { height: 3px; overflow: hidden; border-radius: 2px; box-shadow: inset 0 0 0 1px currentColor; }
+.progress i { display: block; height: 100%; background: currentColor; }
+
+.venue-badge {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.venue-icon { width: 14px; height: 14px; object-fit: contain; }
+.venue-mono { font-size: 7.5px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+.venue-mono.is-long { font-size: 5.5px; letter-spacing: -0.04em; }
+.status-mark {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chip {
+  flex: none;
+  height: 18px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.chip .icon { width: 11px; height: 11px; }
+
+.star {
+  flex: none;
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+}
+.star .icon { width: 14px; height: 14px; }
+.card-head .star { margin-left: 0; }
+
+.col-venue,
+.col-folder,
+.col-read {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.col-read { font-variant-numeric: tabular-nums; }
+
+.folder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  border: 0;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.folder-chip i { flex: none; width: 7px; height: 7px; border-radius: 2px; background: var(--c); }
+
+.col-more { display: flex; justify-content: flex-end; }
+
+.paper-thumb {
+  display: block;
+  flex: none;
+  width: 44px;
+  height: 59px;
+  overflow: hidden;
+  border-radius: 3px;
+}
+.paper-thumb.is-missing {
+  display: grid;
+  place-items: center;
+  border: 1px dashed currentColor;
+}
+
+/* ---------- 网格 ---------- */
+
+.paper-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+  padding: 14px;
+}
+
+.paper-card {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  cursor: default;
+  outline: none;
+}
+.card-thumb { flex: none; }
+.card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.card-head { display: flex; align-items: flex-start; gap: 8px; }
+.card-head .venue-badge { margin-top: 1px; }
+.card-title {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.card-meta,
+.card-venue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+.card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11.5px;
+}
+.card-foot .folder-chip { max-width: 7rem; }
+.card-time { flex: none; margin-left: auto; }
+
+.parse-progress { height: 4px; overflow: hidden; border-radius: 999px; box-shadow: inset 0 0 0 1px currentColor; }
+.parse-progress-bar { height: 100%; background: currentColor; }
+
+.link { margin-left: 6px; font-size: 11px; }
+
+/* ---------- 回收站 ---------- */
+
+.trash-list { min-width: 620px; }
+.trash-head,
+.trash-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 214px;
+  align-items: center;
+  column-gap: 12px;
+  padding: 0 14px;
+}
+.trash-head { position: sticky; top: 0; z-index: 2; height: 26px; font-size: 11px; }
+.trash-row { min-height: 40px; }
+.trash-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.trash-date { font-size: 12px; }
+.trash-actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+/* 按钮结构只在论文库范围内给（ui/button.tsx 的 btn 语义类会出现在所有页面） */
+.paper-inspector .btn,
+.trash-list .btn {
+  height: 26px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.paper-inspector .btn .icon,
+.trash-list .btn .icon { width: 13px; height: 13px; }
+.paper-inspector .btn:disabled { opacity: 0.4; }
+
+/* ---------- 右侧预览 ---------- */
+
+.paper-inspector {
+  position: relative;
+  flex: none;
+  width: var(--inspector-w, 320px);
+  min-width: 260px;
+  display: flex;
+  flex-direction: column;
+}
+
+.inspector-resize {
+  position: absolute;
+  left: -3px;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  outline: none;
+}
+.inspector-resize-grip { display: none; }
+
+.inspector-head {
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 0 14px;
+}
+
+.inspector-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 18px 22px; }
+
+.inspector-thumb { display: flex; justify-content: center; margin: 4px 0 14px; }
+
+.inspector-title { font-size: 15px; font-weight: 600; line-height: 1.36; }
+.inspector-authors { margin-top: 4px; font-size: 12px; }
+.inspector-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 14px; }
+
+.meta-grid {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  row-gap: 7px;
+  padding: 12px 0;
+  font-size: 12px;
+}
+.meta-grid dd { min-width: 0; overflow-wrap: anywhere; }
+
+.status-pill { display: inline-flex; align-items: center; gap: 6px; }
+.status-pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.doi { font-variant-numeric: tabular-nums; }
+.inspector-section { margin: 14px 0 6px; font-size: 11px; font-weight: 600; }
+.abstract { font-size: 12.5px; line-height: 1.62; }
+
+/* ---------- 菜单、批量栏 ---------- */
+
+.rename-input { height: 24px; padding: 0 6px; }
+
+.menu { min-width: 172px; padding: 5px; border-radius: 8px; font-size: 13px; }
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 24px;
+  padding: 0 9px 0 6px;
+  border: 0;
+  border-radius: 5px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+}
+.menu-item .icon { width: 14px; height: 14px; }
+/* 键盘高亮兜底（线框）：主题应给 .menu-item[data-highlighted] 写与 hover 相同的样式 */
+.menu-item[data-highlighted] { outline: 1px solid currentColor; outline-offset: -1px; }
+
+.menu-check { flex: none; width: 14px; display: grid; place-items: center; }
+.menu-check .icon { width: 13px; height: 13px; }
+.menu-text { flex: 1; min-width: 0; }
+.menu-hint { font-size: 11px; }
+.menu-sep { height: 1px; margin: 5px 9px; box-shadow: inset 0 0 0 1px currentColor; }
+.menu-label { padding: 3px 9px 3px 6px; font-size: 11px; font-weight: 600; }
+
+/* 批量栏：绝对定位在列表区底部居中。不用 transform 居中，避免与入场 / 退场动画打架 */
+.bulk-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  z-index: 20;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  height: 40px;
+  padding: 0 6px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.list-area:has(.bulk-bar) .list-scroll { padding-bottom: 60px; }
+.bulk-count { flex: none; margin-right: 4px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bulk-sep { flex: none; width: 1px; height: 18px; margin: 0 5px; box-shadow: inset 0 0 0 1px currentColor; }

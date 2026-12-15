@@ -1,12 +1,10 @@
 /**
- * 文件夹侧边栏（FolderSidebar）：220px，黑白灰体系。
- * 顶部「文件夹」小标题 + 全部论文 / 文件夹树 / 未分类 + 底部新建文件夹。
- * 保留右键菜单、内联重命名、拖拽归类；数量 badge 等宽数字右对齐。
+ * 文件夹侧边栏（FolderSidebar）：全部论文 / 收藏 / 未分类 / 回收站 + 文件夹树 + 底部新建文件夹。
+ * 保留右键菜单、内联重命名、拖拽归类；外观由主题文件决定。
  */
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
-import { motion, useReducedMotion } from "motion/react";
 import {
   ChevronRight,
   FileText,
@@ -22,6 +20,14 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { folderColor } from "@/lib/folderColors";
+import {
+  CONTEXT_MENU_POPUP,
+  MENU_ITEM,
+  MENU_ITEM_DANGER,
+  MENU_POSITIONER,
+  MENU_SEP,
+  MENU_TEXT,
+} from "@/lib/uiClasses";
 import {
   buildFolderTree,
   folderPaperCount,
@@ -49,9 +55,6 @@ export interface FolderSidebarProps {
   /** 拖拽投放：folderId 为目标文件夹；null = 未分类（移除全部归属） */
   onDropPapers: (paperIds: string[], folderId: string | null) => void;
 }
-
-const MENU_ITEM_CLASS =
-  "flex w-full cursor-default select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground";
 
 /** 拖拽高亮：用 enter/leave 计数避免子元素间闪烁 */
 function useDropHighlight(onDrop: (ids: string[]) => void) {
@@ -84,15 +87,9 @@ function useDropHighlight(onDrop: (ids: string[]) => void) {
   };
 }
 
-/** 文件夹行样式：active 加粗 + 同色系柔和底色；hover 变 primary（灰阶） */
+/** 文件夹行：语义 class + 状态类（is-active / is-drop-target），外观由主题决定 */
 function folderRowClass(isActive: boolean, dropActive: boolean) {
-  return cn(
-    "group flex cursor-pointer items-center gap-1.5 rounded-md py-1 pr-2 text-[14px] transition-colors",
-    isActive
-      ? "font-medium text-zp-primary"
-      : "text-zp-secondary hover:bg-zp-surface-hover hover:text-zp-primary",
-    dropActive && "bg-zp-surface-hover ring-2 ring-zp-primary/40"
-  );
+  return cn("side-item folder-row", isActive && "is-active", dropActive && "is-drop-target");
 }
 
 interface FolderRowProps {
@@ -137,12 +134,11 @@ function FolderRow({
   const isActive = view.type === "folder" && view.folderId === f.id;
   const count = folderPaperCount(papers, f.id);
   const isRenaming = renaming?.kind === "folder" && renaming.id === f.id;
-  const reduceMotion = useReducedMotion();
   const drop = useDropHighlight((ids) => onDropPapers(ids, f.id));
   const tagTitle = f.tags.length > 0 ? f.tags.join(" · ") : undefined;
 
   return (
-    <div>
+    <div className="folder-node">
       <ContextMenuPrimitive.Root>
         <ContextMenuPrimitive.Trigger
           render={
@@ -151,11 +147,7 @@ function FolderRow({
               title={tagTitle}
               onClick={() => onSelectView({ type: "folder", folderId: f.id })}
               className={folderRowClass(isActive, drop.active)}
-              style={{
-                paddingLeft: 6 + depth * 14,
-                // 选中行：同色系柔和底色（softLight，10% 透明度）
-                backgroundColor: isActive ? c.softLight : undefined,
-              }}
+              style={{ "--depth": depth } as CSSProperties}
             >
               {hasChildren ? (
                 <IconTooltip label={isOpen ? "收起文件夹" : "展开文件夹"} side="right"><button
@@ -165,22 +157,12 @@ function FolderRow({
                     e.stopPropagation();
                     onToggleExpand(f.id);
                   }}
-                  className="pressable flex h-4 w-4 shrink-0 items-center justify-center text-zp-quaternary"
+                  className={cn("folder-twisty", isOpen && "is-open")}
                 >
-                  <motion.span
-                    animate={{ rotate: isOpen ? 90 : 0 }}
-                    transition={
-                      reduceMotion
-                        ? { duration: 0 }
-                        : { type: "spring", bounce: 0, duration: 0.25 }
-                    }
-                    className="flex"
-                  >
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </motion.span>
+                  <ChevronRight className="icon" />
                 </button></IconTooltip>
               ) : (
-                <span className="h-4 w-4 shrink-0" />
+                <span className="folder-twisty is-leaf" />
               )}
               {isRenaming ? (
                 <RenameInput
@@ -191,83 +173,82 @@ function FolderRow({
                 />
               ) : (
                 <>
-                  <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                  <span className="folder-icon" style={{ "--c": c.swatch } as CSSProperties}>
                     {isOpen && hasChildren ? (
-                      <FolderOpen className="h-4 w-4" style={{ color: c.swatch }} />
+                      <FolderOpen className="icon" />
                     ) : (
-                      <FolderIcon className="h-4 w-4" style={{ color: c.swatch }} />
+                      <FolderIcon className="icon" />
                     )}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                  <span className="shrink-0 text-xs tabular-nums text-zp-quaternary">
-                    {count}
-                  </span>
+                  <span className="side-name">{f.name}</span>
+                  {f.tags.length > 0 && <span className="side-tag">{f.tags[0]}</span>}
+                  <span className="side-count">{count}</span>
                 </>
               )}
             </div>
           }
         />
         <ContextMenuPrimitive.Portal>
-          <ContextMenuPrimitive.Positioner alignOffset={4} className="isolate z-50">
-            <ContextMenuPrimitive.Popup className="z-50 min-w-44 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
+          <ContextMenuPrimitive.Positioner alignOffset={4} className={MENU_POSITIONER}>
+            <ContextMenuPrimitive.Popup className={CONTEXT_MENU_POPUP}>
               <ContextMenuPrimitive.Item
-                className={MENU_ITEM_CLASS}
+                className={MENU_ITEM}
                 onClick={() => onCreateSubfolder(f.id)}
               >
-                <FolderPlus className="h-4 w-4 text-muted-foreground" />
-                新建子文件夹
+                <FolderPlus className="icon" />
+                <span className={MENU_TEXT}>新建子文件夹</span>
               </ContextMenuPrimitive.Item>
               <ContextMenuPrimitive.Item
-                className={MENU_ITEM_CLASS}
+                className={MENU_ITEM}
                 onClick={() => onStartRename(f)}
               >
-                <Pencil className="h-4 w-4 text-muted-foreground" />
-                重命名
+                <Pencil className="icon" />
+                <span className={MENU_TEXT}>重命名</span>
               </ContextMenuPrimitive.Item>
               <ContextMenuPrimitive.Item
-                className={MENU_ITEM_CLASS}
+                className={MENU_ITEM}
                 onClick={() => onEditFolder(f)}
               >
-                <Palette className="h-4 w-4 text-muted-foreground" />
-                颜色与标签…
+                <Palette className="icon" />
+                <span className={MENU_TEXT}>颜色与标签…</span>
               </ContextMenuPrimitive.Item>
-              <div className="my-1 h-px bg-border" />
+              <div className={MENU_SEP} />
               <ContextMenuPrimitive.Item
-                className={cn(
-                  MENU_ITEM_CLASS,
-                  "text-destructive data-[highlighted]:bg-destructive/10"
-                )}
+                className={MENU_ITEM_DANGER}
                 onClick={() => onDeleteFolder(f)}
               >
-                <Trash2 className="h-4 w-4" />
-                删除文件夹
+                <Trash2 className="icon" />
+                <span className={MENU_TEXT}>删除文件夹</span>
               </ContextMenuPrimitive.Item>
             </ContextMenuPrimitive.Popup>
           </ContextMenuPrimitive.Positioner>
         </ContextMenuPrimitive.Portal>
       </ContextMenuPrimitive.Root>
 
-      {isOpen && hasChildren &&
-        node.children.map((child) => (
-          <FolderRow
-            key={child.folder.id}
-            node={child}
-            depth={depth + 1}
-            papers={papers}
-            view={view}
-            onSelectView={onSelectView}
-            expanded={expanded}
-            onToggleExpand={onToggleExpand}
-            renaming={renaming}
-            onStartRename={onStartRename}
-            onCommitRename={onCommitRename}
-            onCancelRename={onCancelRename}
-            onCreateSubfolder={onCreateSubfolder}
-            onEditFolder={onEditFolder}
-            onDeleteFolder={onDeleteFolder}
-            onDropPapers={onDropPapers}
-          />
-        ))}
+      {isOpen && hasChildren && (
+        <div className="folder-children">
+          {node.children.map((child) => (
+            <FolderRow
+              key={child.folder.id}
+              node={child}
+              depth={depth + 1}
+              papers={papers}
+              view={view}
+              onSelectView={onSelectView}
+              expanded={expanded}
+              onToggleExpand={onToggleExpand}
+              renaming={renaming}
+              onStartRename={onStartRename}
+              onCommitRename={onCommitRename}
+              onCancelRename={onCancelRename}
+              onCreateSubfolder={onCreateSubfolder}
+              onEditFolder={onEditFolder}
+              onDeleteFolder={onDeleteFolder}
+              onDropPapers={onDropPapers}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -304,19 +285,11 @@ function SidebarEntry({
       type="button"
       onClick={onClick}
       {...handlers}
-      className={cn(
-        "pressable flex w-full items-center gap-2 rounded-md px-2.5 py-1 text-[14px] transition-colors",
-        active
-          ? "font-medium text-zp-primary"
-          : "text-zp-secondary hover:text-zp-primary",
-        dropActive && "bg-zp-surface-hover ring-2 ring-zp-primary/40"
-      )}
+      className={cn("side-item", active && "is-active", dropActive && "is-drop-target")}
     >
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center text-zp-quaternary">
-        {icon}
-      </span>
-      <span className="flex-1 text-left">{label}</span>
-      <span className="text-xs tabular-nums text-zp-quaternary">{count}</span>
+      <span className="side-icon">{icon}</span>
+      <span className="side-name">{label}</span>
+      <span className="side-count">{count}</span>
     </button>
   );
   if (!onCreateFolder) return entry;
@@ -324,11 +297,11 @@ function SidebarEntry({
     <ContextMenuPrimitive.Root>
       <ContextMenuPrimitive.Trigger render={entry} />
       <ContextMenuPrimitive.Portal>
-        <ContextMenuPrimitive.Positioner alignOffset={4} className="isolate z-50">
-          <ContextMenuPrimitive.Popup className="z-50 min-w-40 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none">
-            <ContextMenuPrimitive.Item className={MENU_ITEM_CLASS} onClick={onCreateFolder}>
-              <FolderPlus className="h-4 w-4 text-muted-foreground" />
-              新建文件夹
+        <ContextMenuPrimitive.Positioner alignOffset={4} className={MENU_POSITIONER}>
+          <ContextMenuPrimitive.Popup className={CONTEXT_MENU_POPUP}>
+            <ContextMenuPrimitive.Item className={MENU_ITEM} onClick={onCreateFolder}>
+              <FolderPlus className="icon" />
+              <span className={MENU_TEXT}>新建文件夹</span>
             </ContextMenuPrimitive.Item>
           </ContextMenuPrimitive.Popup>
         </ContextMenuPrimitive.Positioner>
@@ -363,11 +336,11 @@ export function FolderSidebar(props: FolderSidebarProps) {
   const allDrop = useDropHighlight((ids) => onDropPapers(ids, null));
 
   return (
-    <aside className="theme-library-sidebar flex w-[208px] shrink-0 flex-col rounded-xl border border-zp-border bg-zp-surface">
-      <div className="flex-1 overflow-y-auto px-2 pt-3">
-        <div className="flex flex-col gap-0.5">
+    <aside className="folder-sidebar" aria-label="论文分类">
+      <div className="flex-1 overflow-y-auto">
+        <div className="sidebar-section">
           <SidebarEntry
-            icon={<LibraryIcon className="h-4 w-4" />}
+            icon={<LibraryIcon className="icon" />}
             label="全部论文"
             count={activePapers.length}
             active={view.type === "all"}
@@ -375,7 +348,7 @@ export function FolderSidebar(props: FolderSidebarProps) {
             onCreateFolder={() => onCreateSubfolder("__root__")}
           />
           <SidebarEntry
-            icon={<Star className="h-4 w-4" />}
+            icon={<Star className="icon" />}
             label="收藏"
             count={starredCount}
             active={view.type === "starred"}
@@ -383,7 +356,7 @@ export function FolderSidebar(props: FolderSidebarProps) {
             onCreateFolder={() => onCreateSubfolder("__root__")}
           />
           <SidebarEntry
-            icon={<FileText className="h-4 w-4" />}
+            icon={<FileText className="icon" />}
             label="未分类"
             count={uncategorizedCount}
             active={view.type === "uncategorized"}
@@ -392,52 +365,49 @@ export function FolderSidebar(props: FolderSidebarProps) {
             handlers={allDrop.handlers}
           />
           <SidebarEntry
-            icon={<Trash2 className="h-4 w-4" />}
+            icon={<Trash2 className="icon" />}
             label="回收站"
             count={trashCount}
             active={view.type === "trash"}
             onClick={() => onSelectView({ type: "trash" })}
           />
+        </div>
 
-          <div className="mb-1 mt-4 px-2.5 text-[11px] font-medium text-zp-quaternary">文件夹</div>
-          <div className="flex flex-col">
-            {tree.map((node) => (
-              <FolderRow
-                key={node.folder.id}
-                node={node}
-                depth={0}
-                papers={activePapers}
-                view={view}
-                onSelectView={onSelectView}
-                expanded={expanded}
-                onToggleExpand={onToggleExpand}
-                renaming={renaming}
-                onStartRename={onStartRename}
-                onCommitRename={onCommitRename}
-                onCancelRename={onCancelRename}
-                onCreateSubfolder={onCreateSubfolder}
-                onEditFolder={onEditFolder}
-                onDeleteFolder={onDeleteFolder}
-                onDropPapers={onDropPapers}
-              />
-            ))}
-          </div>
-
+        <div className="sidebar-section">
+          <div className="sidebar-label">文件夹</div>
+          {tree.map((node) => (
+            <FolderRow
+              key={node.folder.id}
+              node={node}
+              depth={0}
+              papers={activePapers}
+              view={view}
+              onSelectView={onSelectView}
+              expanded={expanded}
+              onToggleExpand={onToggleExpand}
+              renaming={renaming}
+              onStartRename={onStartRename}
+              onCommitRename={onCommitRename}
+              onCancelRename={onCancelRename}
+              onCreateSubfolder={onCreateSubfolder}
+              onEditFolder={onEditFolder}
+              onDeleteFolder={onDeleteFolder}
+              onDropPapers={onDropPapers}
+            />
+          ))}
         </div>
       </div>
 
-      <div className="flex justify-end px-2 pb-3 pt-2">
-        <IconTooltip label="新建文件夹" side="right">
+      <IconTooltip label="新建文件夹" side="right">
         <button
           type="button"
           onClick={() => onCreateSubfolder("__root__")}
           aria-label="新建文件夹"
-          className="pressable flex h-7 w-7 items-center justify-center rounded-md text-zp-quaternary transition-colors hover:bg-zp-surface-hover hover:text-zp-primary"
+          className="sidebar-add"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="icon" />
         </button>
-        </IconTooltip>
-      </div>
+      </IconTooltip>
     </aside>
   );
 }

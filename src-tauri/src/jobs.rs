@@ -133,6 +133,9 @@ fn retry(db: &Db, id: &str) -> Result<(), String> {
     if active {
         return Err("已有同类任务正在处理".into());
     }
+    if job.kind == "index" {
+        crate::ai::embed::retry_failed_load();
+    }
     conn.execute("UPDATE background_jobs SET status='queued',stage='queued',error=NULL,updated_at=?2,revision=(SELECT parse_revision FROM papers WHERE id=background_jobs.paper_id) WHERE id=?1",params![id,chrono::Utc::now().timestamp()]).map_err(|e|e.to_string())?;
     Ok(())
 }

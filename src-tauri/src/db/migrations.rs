@@ -284,21 +284,24 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_conversations_paper_updated ON conversations(paper_id, type, updated_at DESC);")?;
         conn.pragma_update(None, "user_version", 19)?;
     }
-    // v20：记录正文抽取来源（local / mineru），供界面提示与诊断使用。
+    // v22：正式版 v20 有 DOI 和年份，测试版 v20/v21 有解析来源，v21 还记录用量。
+    // 逐项补齐两条升级路径缺少的字段和表，保留已有数据并允许中断后重试。
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version < 20 {
+    if version < 22 {
         let columns: Vec<String> = conn
             .prepare("PRAGMA table_info(papers)")?
             .query_map([], |row| row.get(1))?
             .collect::<rusqlite::Result<_>>()?;
+        if !columns.iter().any(|column| column == "doi") {
+            conn.execute_batch("ALTER TABLE papers ADD COLUMN doi TEXT;")?;
+        }
+        if !columns.iter().any(|column| column == "year") {
+            conn.execute_batch("ALTER TABLE papers ADD COLUMN year INTEGER;")?;
+        }
+        conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_papers_doi ON papers(doi);")?;
         if !columns.iter().any(|column| column == "parse_engine") {
             conn.execute_batch("ALTER TABLE papers ADD COLUMN parse_engine TEXT;")?;
         }
-        conn.pragma_update(None, "user_version", 20)?;
-    }
-    // v21：模型调用的 token 用量与费用（按次记录，单价变化不改写历史）。
-    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version < 21 {
         conn.execute_batch(
             r#"
             CREATE TABLE IF NOT EXISTS token_usage (
@@ -314,7 +317,7 @@ pub fn migrate(conn: &Connection) -> Result<()> {
             CREATE INDEX IF NOT EXISTS idx_token_usage_created ON token_usage(created_at);
             "#,
         )?;
-        conn.pragma_update(None, "user_version", 21)?;
+        conn.pragma_update(None, "user_version", 22)?;
     }
     Ok(())
 }
@@ -323,6 +326,54 @@ pub fn migrate(conn: &Connection) -> Result<()> {
 mod tests {
     use super::*;
     use rusqlite::OptionalExtension;
+
+    #[test]
+    fn upgrades_both_release_and_preview_libraries_without_losing_metadata() {
+        for (version, release) in [(20, true), (20, false), (21, false)] {
+            let conn = Connection::open_in_memory().unwrap();
+            migrate(&conn).unwrap();
+            conn.execute_batch(
+                "INSERT INTO papers (id, title, pdf_path, md_path, created_at)
+                 VALUES ('p', 'Test', 'p.pdf', 'p.md', 1);",
+            ).unwrap();
+            if release {
+                conn.execute_batch(
+                    "ALTER TABLE papers DROP COLUMN parse_engine;
+                     UPDATE papers SET doi='10.1234/example', year=2026;",
+                ).unwrap();
+            } else {
+                conn.execute_batch(
+                    "DROP INDEX idx_papers_doi;
+                     ALTER TABLE papers DROP COLUMN doi;
+                     ALTER TABLE papers DROP COLUMN year;
+                     UPDATE papers SET parse_engine='local';",
+                ).unwrap();
+            }
+            if version == 20 {
+                conn.execute_batch("DROP TABLE token_usage;").unwrap();
+            } else {
+                conn.execute_batch(
+                    "INSERT INTO token_usage VALUES (1, 1, 'test', 'model', 'qa', 2, 3, 5);",
+                ).unwrap();
+            }
+            conn.pragma_update(None, "user_version", version).unwrap();
+            migrate(&conn).unwrap();
+            migrate(&conn).unwrap();
+            let metadata: (Option<String>, Option<i64>, Option<String>) = conn.query_row(
+                "SELECT doi, year, parse_engine FROM papers INDEXED BY idx_papers_doi WHERE id='p'",
+                [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            ).unwrap();
+            if release {
+                assert_eq!(metadata, (Some("10.1234/example".into()), Some(2026), None));
+            } else {
+                assert_eq!(metadata, (None, None, Some("local".into())));
+            }
+            let cost: i64 = conn.query_row(
+                "SELECT COALESCE(SUM(cost_micro),0) FROM token_usage", [], |r| r.get(0),
+            ).unwrap();
+            assert_eq!(cost, if version == 21 { 5 } else { 0 });
+        }
+    }
 
     #[test]
     fn conversation_summary_index_upgrades_idempotently() {
@@ -363,7 +414,7 @@ mod tests {
         assert_eq!(
             conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            21
+            22
         );
 
         // 论文数据无损
@@ -406,6 +457,8 @@ mod tests {
         assert!(cols.contains(&"source_icon_url".to_string()));
         assert!(cols.contains(&"title_zh".to_string()));
         assert!(cols.contains(&"abstract_zh".to_string()));
+        assert!(cols.contains(&"doi".to_string()));
+        assert!(cols.contains(&"year".to_string()));
         conn.execute(
             "INSERT INTO reading_sessions (paper_id, started_at, seconds) VALUES ('paper-1', 1700000003, 120)",
             [],
@@ -528,7 +581,7 @@ mod tests {
         assert_eq!(
             conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            21
+            22
         );
 
         let items: Vec<(String, Option<i64>)> = conn
@@ -571,7 +624,7 @@ mod tests {
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 21);
+        assert_eq!(version, 22);
     }
 
     /// 迁移幂等：重复执行不报错。
@@ -583,7 +636,7 @@ mod tests {
         let v: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(v, 21);
+        assert_eq!(v, 22);
     }
 
     #[test]
@@ -601,7 +654,7 @@ mod tests {
                 .unwrap(),
             1
         );
-        for column in ["source_url", "github_url", "venue", "deleted_at", "source_icon_url", "title_zh", "abstract_zh"] {
+        for column in ["source_url", "github_url", "venue", "deleted_at", "source_icon_url", "title_zh", "abstract_zh", "doi", "year"] {
             let cols: Vec<String> = conn
                 .prepare("PRAGMA table_info(papers)")
                 .unwrap()
@@ -614,7 +667,7 @@ mod tests {
         assert_eq!(
             conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            21
+            22
         );
     }
 

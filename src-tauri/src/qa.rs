@@ -447,22 +447,22 @@ mod tests {
         assert!(system_msg.content.contains("当前阅读论文《测试论文》"));
 
         // 无选中段落 + 无 chunk → 判 empty（保持原行为）
-        let prepared2 = prepare(&conn, "问题", Some("p1"), &[], 5, &[]).unwrap();
+        let prepared2 = prepare_with_hits(&conn, "问题", Some("p1"), &[], &[], &[]).unwrap();
         assert!(prepared2.empty);
         assert!(prepared2.citations.is_empty());
 
         // 空白选中段落视为无
-        let prepared3 = prepare(
+        let prepared3 = prepare_with_hits(
             &conn,
             "问题",
             Some("p1"),
             &[],
-            5,
             &[SelectionInput {
                 text: "   ".into(),
                 page_idx: None,
                 location: None,
             }],
+            &[],
         )
         .unwrap();
         assert!(prepared3.empty);

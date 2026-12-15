@@ -14,7 +14,16 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ReadingPlan } from "@/lib/api";
-import { MENU_ITEM_CLASS } from "./paperMenu";
+import {
+  MENU_CHECK,
+  MENU_ITEM,
+  MENU_ITEM_DANGER,
+  MENU_LABEL,
+  MENU_POPUP,
+  MENU_POSITIONER,
+  MENU_SEP,
+  MENU_TEXT,
+} from "@/lib/uiClasses";
 
 /** Menu / ContextMenu 的同构子集（仅本子菜单用到的部分） */
 export interface PlanMenuPrimitives {
@@ -38,10 +47,6 @@ export interface PlanMenuPrimitives {
     children?: React.ReactNode;
   }>;
 }
-
-/** 子菜单弹层样式：与 PaperCard 的两个菜单 Popup 一致 */
-const POPUP_CLASS =
-  "z-50 min-w-44 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
 
 /** 某天 23:59 的 epoch 秒 */
 function endOfDay(d: Date): number {
@@ -127,38 +132,33 @@ export function PlanSubmenu({
   const showPlanPicker = !containingPlan && activePlans.length > 1;
   return (
     <P.SubmenuRoot>
-      <P.SubmenuTrigger className={cn(MENU_ITEM_CLASS, "justify-between")}>
-        <span className="flex items-center gap-2">
-          <ListPlus className="h-4 w-4 text-muted-foreground" />
-          {containingPlan ? "阅读计划" : "加入阅读计划"}
-        </span>
-        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+      <P.SubmenuTrigger className={cn(MENU_ITEM, "justify-between")}>
+        <ListPlus className="icon" />
+        <span className={MENU_TEXT}>{containingPlan ? "阅读计划" : "加入阅读计划"}</span>
+        <ChevronRight className="icon" />
       </P.SubmenuTrigger>
       <P.Portal>
-        <P.Positioner sideOffset={2} className="isolate z-50">
-          <P.Popup className={POPUP_CLASS}>
+        <P.Positioner sideOffset={2} className={MENU_POSITIONER}>
+          <P.Popup className={MENU_POPUP}>
             {showPlanPicker && (
               <>
-                <div className="px-2.5 py-1 text-xs text-muted-foreground">
+                <div className={MENU_LABEL}>
                   加入目标
                 </div>
                 {activePlans.map((p) => (
                   <P.Item
                     key={p.id}
                     closeOnClick={false}
-                    className={MENU_ITEM_CLASS}
+                    className={cn(MENU_ITEM, p.id === targetPlanId && "is-checked")}
                     onClick={() => onSelectTarget(p.id)}
                   >
-                    <Check
-                      className={cn(
-                        "h-4 w-4",
-                        p.id === targetPlanId ? "opacity-100" : "opacity-0",
-                      )}
-                    />
-                    {planLabel(p)}
+                    <span className={MENU_CHECK}>
+                      <Check className="icon" strokeWidth={2.4} />
+                    </span>
+                    <span className={MENU_TEXT}>{planLabel(p)}</span>
                   </P.Item>
                 ))}
-                <div className="my-1 h-px bg-border" />
+                <div className={MENU_SEP} />
               </>
             )}
 
@@ -167,30 +167,27 @@ export function PlanSubmenu({
               return (
                 <P.Item
                   key={opt.key}
-                  className={MENU_ITEM_CLASS}
+                  className={MENU_ITEM}
                   onClick={() => onQuickDate(opt.ts)}
                 >
-                  <Icon className="h-4 w-4 text-muted-foreground" />
-                  {opt.label}
+                  <Icon className="icon" />
+                  <span className={MENU_TEXT}>{opt.label}</span>
                 </P.Item>
               );
             })}
-            <P.Item className={MENU_ITEM_CLASS} onClick={onCustomDate}>
-              <CalendarClock className="h-4 w-4 text-muted-foreground" />
-              自定义日期…
+            <P.Item className={MENU_ITEM} onClick={onCustomDate}>
+              <CalendarClock className="icon" />
+              <span className={MENU_TEXT}>自定义日期…</span>
             </P.Item>
 
             {containingPlan && onRemove && (
               <>
-                <div className="my-1 h-px bg-border" />
+                <div className={MENU_SEP} />
                 <P.Item
-                  className={cn(
-                    MENU_ITEM_CLASS,
-                    "text-destructive data-[highlighted]:bg-destructive/10",
-                  )}
+                  className={MENU_ITEM_DANGER}
                   onClick={onRemove}
                 >
-                  从计划移除
+                  <span className={MENU_TEXT}>从计划移除</span>
                 </P.Item>
               </>
             )}

@@ -2,7 +2,7 @@
 //!
 //! 模型文件保存在 `<app_data>/models/bge-small-en-v1.5/`，首次使用时从
 //! hf-mirror 镜像下载（HuggingFace 直连在国内受限），之后离线加载。
-//! 模型经 `OnceLock` 懒加载，进程内只初始化一次。
+//! 模型按需加载，成功后在进程内复用。
 //! `TextEmbedding::embed` 需要 `&mut self`，故用 `Mutex` 提供可变访问。
 
 use anyhow::{Context, Result};
@@ -11,7 +11,7 @@ use fastembed::{
     UserDefinedEmbeddingModel,
 };
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 
 /// 模型仓库与文件清单（对应 fastembed 的 `Xenova/bge-small-en-v1.5`）。
 const MODEL_REPO: &str = "Xenova/bge-small-en-v1.5";
@@ -24,7 +24,7 @@ const FILES: &[(&str, &str)] = &[
     ("tokenizer_config.json", "tokenizer_config.json"),
 ];
 
-static EMBEDDER: OnceLock<Result<Mutex<TextEmbedding>, String>> = OnceLock::new();
+static EMBEDDER: Mutex<Option<Result<TextEmbedding, String>>> = Mutex::new(None);
 
 /// 模型目录：`<app_data>/models/bge-small-en-v1.5/`
 fn model_dir() -> Result<PathBuf> {
@@ -73,41 +73,46 @@ fn load_local_model(dir: &std::path::Path) -> Result<UserDefinedEmbeddingModel> 
     ))
 }
 
-/// 取全局 embedding 模型实例。
-fn get() -> Result<&'static Mutex<TextEmbedding>> {
-    EMBEDDER
-        .get_or_init(|| {
-            let loaded = ensure_model_downloaded()
-                .and_then(|dir| load_local_model(&dir))
-                .and_then(|m| {
-                    TextEmbedding::try_new_from_user_defined(
-                        m,
-                        InitOptionsUserDefined::default(),
-                    )
-                })
-                // 本地加载失败时回退到内置下载（走 hf-mirror）
-                .or_else(|local_err| {
-                    eprintln!("本地模型加载失败，回退内置下载: {local_err}");
-                    if std::env::var_os("HF_ENDPOINT").is_none() {
-                        std::env::set_var("HF_ENDPOINT", MIRROR_BASE);
-                    }
-                    TextEmbedding::try_new(
-                        InitOptions::new(EmbeddingModel::BGESmallENV15)
-                            .with_show_download_progress(true),
-                    )
-                })
-                .map(Mutex::new)
-                .map_err(|e| e.to_string());
-            loaded
+fn load_embedder() -> Result<TextEmbedding, String> {
+    ensure_model_downloaded()
+        .and_then(|dir| load_local_model(&dir))
+        .and_then(|m| {
+            TextEmbedding::try_new_from_user_defined(
+                m,
+                InitOptionsUserDefined::default(),
+            )
         })
-        .as_ref()
-        .map_err(|e| anyhow::anyhow!("embedding 模型初始化失败: {e}"))
+        // 本地加载失败时回退到内置下载（走 hf-mirror）
+        .or_else(|local_err| {
+            eprintln!("本地模型加载失败，回退内置下载: {local_err}");
+            if std::env::var_os("HF_ENDPOINT").is_none() {
+                std::env::set_var("HF_ENDPOINT", MIRROR_BASE);
+            }
+            TextEmbedding::try_new(
+                InitOptions::new(EmbeddingModel::BGESmallENV15)
+                    .with_show_download_progress(true),
+            )
+        })
+        .map_err(|e| e.to_string())
+}
+
+/// 批量导入期间共享失败结果，避免每篇论文反复下载。用户明确重试时允许重新初始化。
+pub(crate) fn retry_failed_load() {
+    // 已在加载或推理时无需重置，也不让重试按钮等待网络请求。
+    if let Ok(mut cache) = EMBEDDER.try_lock() {
+        if matches!(&*cache, Some(Err(_))) {
+            *cache = None;
+        }
+    }
 }
 
 /// 批量向量化文本。输出维度与模型绑定（bge-small-en-v1.5 = 384）。
 pub fn embed_texts(texts: &[&str]) -> Result<Vec<Vec<f32>>> {
-    let model = get()?;
-    let mut model = model.lock().expect("embedding 锁被毒化");
+    let mut cache = EMBEDDER.lock().map_err(|_| anyhow::anyhow!("embedding 模型锁不可用"))?;
+    let model = cache
+        .get_or_insert_with(load_embedder)
+        .as_mut()
+        .map_err(|e| anyhow::anyhow!("embedding 模型初始化失败: {e}"))?;
     model
         .embed(texts.to_vec(), None)
         .context("向量化失败")

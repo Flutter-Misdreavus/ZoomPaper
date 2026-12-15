@@ -49,7 +49,12 @@ function Button({
   return (
     <ButtonPrimitive
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(
+        "btn",
+        variant === "default" && "btn-primary",
+        variant === "destructive" && "btn-danger",
+        buttonVariants({ variant, size, className }),
+      )}
       {...props}
     />
   )

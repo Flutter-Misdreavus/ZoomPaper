@@ -2,10 +2,15 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "./styles/ui-base.css";
+@import "./styles/ui-a.css";
+@import "./styles/ui-b.css";
+@import "./styles/ui-c.css";
 
 @plugin "@tailwindcss/typography";
 
-@custom-variant dark (&:is(.dark *));
+/* 三套风格启用后 .dark 类被停用，明暗由 <html data-mode> 决定；让 dark: 变体跟随新开关 */
+@custom-variant dark (&:is(.dark *, :root[data-mode="dark"] *));
 
 @theme inline {
     --font-heading: var(--font-sans);

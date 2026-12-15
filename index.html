@@ -5,8 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ZoomPaper</title>
     <script>
+      // 界面风格防闪烁：CSS 应用前读出 localStorage 并写到 <html data-ui data-mode>
+      (function () {
+        try {
+          var raw = localStorage.getItem("zoompaper.ui");
+          if (!raw) return;
+          var ui = JSON.parse(raw);
+          var root = document.documentElement;
+          root.dataset.ui = ui.style === "b" || ui.style === "c" ? ui.style : "a";
+          root.dataset.mode = ui.mode === "dark" ? "dark" : "light";
+        } catch (e) { /* 记录无效时回退默认风格，由 main.tsx 补写 */ }
+      })();
+    </script>
+    <script>
       // 配色方案防闪烁：CSS 应用前读出 localStorage 并写到 <html data-scheme>
       (function () {
+        // 已有 data-ui 时旧主题整体停用，跳过主体
+        if (document.documentElement.dataset.ui) return;
         try {
           var raw = localStorage.getItem("zoompaper.theme");
           var scheme = "green", color = "#27665b";
