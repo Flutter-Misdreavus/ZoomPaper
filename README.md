@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/Flutter-Misdreavus/ZoomPaper/releases/latest">下载</a> ·
-  <a href="https://github.com/Flutter-Misdreavus/ZoomPaper/releases/download/v0.7.0/ZoomPaper_1080p.mp4">演示视频（1080p，MP4）</a> ·
+  <a href="#演示视频">演示视频</a> ·
   <a href="#功能">功能</a> ·
   <a href="#安装与配置">安装与配置</a> ·
   <a href="docs/USER_GUIDE.md">使用文档</a> ·
@@ -25,9 +25,18 @@
 
 ZoomPaper 集成 PDF 阅读、论文管理、全文翻译和知识库问答，基于 Tauri、Rust 和 React 构建。论文、标注、索引和会话保存在本机，解析与 AI 功能连接配置的外部服务。
 
+## 演示视频
+
+https://github.com/user-attachments/assets/99747586-2ee5-4a1e-938b-0949a7076aa7
+
+<details>
+<summary>查看论文库截图</summary>
+
 <p align="center">
   <img src="docs/images/library.png" alt="论文库：文件夹分类、阅读状态、出版信息与摘要概览" width="100%" />
 </p>
+
+</details>
 
 ## 功能
 
