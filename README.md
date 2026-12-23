@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/Flutter-Misdreavus/ZoomPaper/releases/latest">下载</a> ·
+  <a href="https://github.com/Flutter-Misdreavus/ZoomPaper/releases/download/v0.7.0/ZoomPaper_1080p.mp4">演示视频（1080p，MP4）</a> ·
   <a href="#功能">功能</a> ·
   <a href="#安装与配置">安装与配置</a> ·
   <a href="docs/USER_GUIDE.md">使用文档</a> ·
