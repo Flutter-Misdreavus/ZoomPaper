@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="app-icon.png" alt="ZoomPaper" width="112" />
+  <img src="docs/images/hero.jpg" alt="ZoomPaper" width="100%" />
 </p>
 
 <h1 align="center">ZoomPaper</h1>
 
-<p align="center">本地优先的论文阅读与知识管理应用</p>
+<p align="center"><b>读进去。</b><br />本地优先的论文阅读与知识管理应用</p>
 
 <p align="center">
   <a href="https://github.com/Flutter-Misdreavus/ZoomPaper/releases"><img src="https://img.shields.io/github/v/release/Flutter-Misdreavus/ZoomPaper?style=flat-square&color=287c70" alt="最新版本" /></a>
@@ -23,94 +23,110 @@
   <a href="https://github.com/Flutter-Misdreavus/ZoomPaper/issues">问题反馈</a>
 </p>
 
-ZoomPaper 集成 PDF 阅读、论文管理、全文翻译和知识库问答，基于 Tauri、Rust 和 React 构建。论文、标注、索引和会话保存在本机，解析与 AI 功能连接配置的外部服务。
+论文不该只是一张图。ZoomPaper 把 PDF 解析成有结构的正文，让翻译、批注、检索和问答都从原文出发，也能回到原文。论文、标注、索引和会话保存在你的电脑上；解析与 AI 功能使用你自己配置的服务。
 
 ## 演示视频
 
 https://github.com/user-attachments/assets/99747586-2ee5-4a1e-938b-0949a7076aa7
 
-[下载 1080p 原片（MP4，62.1 MiB）](https://github.com/Flutter-Misdreavus/ZoomPaper/releases/download/v0.7.0/ZoomPaper_1080p.mp4)
-
-<details>
-<summary>查看论文库截图</summary>
-
-<p align="center">
-  <img src="docs/images/library.png" alt="论文库：文件夹分类、阅读状态、出版信息与摘要概览" width="100%" />
-</p>
-
-</details>
+<p align="center"><sub>82 秒，静音也能看懂 · <a href="https://github.com/Flutter-Misdreavus/ZoomPaper/releases/download/v0.7.0/ZoomPaper_1080p.mp4">下载 1080p 原片（MP4，62.1 MiB）</a></sub></p>
 
 ## 功能
 
-- **论文管理**：嵌套文件夹、多文件夹归属、收藏、阅读状态、列表与卡片视图，支持批量操作和回收站。
-- **导入与解析**：本地 PDF 批量导入、浏览器扩展收集、MinerU 后台解析，自动建立索引并通过 DOI 补全出版信息。
-- **阅读与标注**：多论文标签、阅读位置恢复、划词翻译、高亮、批注、图片放大与标注和笔记导出。
-- **AI 辅助阅读**：全文翻译、中英对照、AI 博客、论文测验，支持 OpenAI、Anthropic、Gemini、DeepSeek 及兼容接口。
-- **检索与问答**：关键词搜索、本地语义检索、单篇与跨论文问答，提供快速和深度模式，回答附带原文引用。
-- **阅读记录**：阅读时间线、热力图、阅读计划、桌面阅读伙伴。
-- **个性化与数据管理**：主题配色、JSON 高级主题、中英文展示偏好、论文库迁移、备份与恢复。
-
-### 阅读工作区
-
-原文 PDF、AI 翻译和 AI 博客在同一工作区切换，右侧面板提供问答与测验。PDF、译文和博客均支持选文高亮、批注、翻译和提问。
-
-<p align="center">
-  <img src="docs/images/reader.png" alt="阅读工作区：PDF 原文、翻译与博客入口、问答和测验面板" width="100%" />
-</p>
-
-AI 博客和译文中的图片支持点击放大、缩放拖动、自由画笔和位置备注；同一图片的标注跨视图共享并保存在本地。点击灰暗背景或按 Esc 退出图片预览。
-
-论文标签支持拖动排序、搜索切换、关闭撤销和重启恢复。全文翻译与博客生成在切换论文后继续运行，结果按论文保存；完整退出应用会停止未完成的请求。
-
-### AI 博客
-
-根据论文正文生成中文解读，包含背景、方法、实验与局限分析。深度剖析面板按任务、挑战、洞见、创新、潜在缺陷和动机分类展示，正文支持图表、公式与标注。
-
-<p align="center">
-  <img src="docs/images/blog.png" alt="AI 博客：深度剖析面板与洞见分类" width="100%" />
-</p>
-
-<details>
-<summary>博客正文与论文图表</summary>
-
-<p align="center">
-  <img src="docs/images/blog-content.png" alt="AI 博客正文：论文插图与方法说明" width="100%" />
-</p>
-
-</details>
-
-### 知识库问答
-
-阅读器内的问答以当前论文为范围，知识库问答支持跨论文检索。回答中的论文引用可跳转到对应原文位置。
-
-| 模式 | 执行方式 |
+| | |
 | --- | --- |
-| 快速 | 单轮检索后生成回答 |
-| 深度 | 多轮调用语义检索、章节精读、标注与译文等工具，可向用户澄清，并展示工具执行过程 |
+| **[解析](#解析读懂每一处结构)** | 本地 PDF 批量导入，MinerU 后台解析，自动建立索引，并通过 DOI 补全出版信息 |
+| **[翻译](#翻译全文逐段划词)** | 全文翻译、中英对照、划词释义 |
+| **[标注](#标注想法留在原处)** | 高亮、批注、图片标注，笔记可导出 |
+| **[问答](#问答每个回答都有出处)** | 单篇与跨论文问答，引用可跳回原文；另有关键词搜索与本地语义检索 |
+| **[AI 博客](#ai-博客把论文讲给你听)** | 中文解读与六个维度的深度剖析，另有论文测验 |
+| **[文献管理](#文献管理井然有序)** | 嵌套文件夹、收藏、阅读状态、批量操作、回收站，支持 Zotero 题录导入 |
+| **[阅读时间线](#阅读时间线读过的都算数)** | 阅读时长、年度热力图、阅读计划，还有一只桌面阅读伙伴 |
+| **[浏览器扩展](#浏览器扩展从网页到论文库)** | 在 Chrome 或 Edge 中，从论文网页直接导入 |
 
-深度模式支持联网检索，当前使用 DeepSeek / Anthropic 的原生搜索能力，需配置相应服务。思考内容、工具状态和回答以流式更新。
+此外还有主题配色与 JSON 高级主题、中英文展示偏好、论文库迁移、备份与恢复。
 
-### 浏览器扩展
+### 解析：读懂每一处结构
 
-ZoomPaper Connector 支持 Chrome 和 Edge，可从论文详情页或 PDF 链接发起导入。扩展通过浏览器下载全文，沿用当前登录与网络环境；应用确认保存后返回回执，正文解析进入后台队列。
-
-支持 arXiv、OpenReview、ACL Anthology 等来源的元数据与全文链接识别。下载失败时提供候选全文地址、手动输入链接和重试入口。具体范围与限制见 [浏览器导入说明](docs/BROWSER-SUPPORT.md)，安装与更新见 [Connector 文档](browser-extension/README.md)。
-
-### 阅读时间线
-
-记录阅读时长、完成状态和阅读历史，提供年度热力图、每日目标与论文清单计划。
+标题、段落、图表、公式，MinerU 逐块识别，并还原双栏论文的阅读顺序。PDF 保存后就能打开阅读，解析在后台进行。
 
 <p align="center">
-  <img src="docs/images/timeline.png" alt="阅读时间线：阅读统计、年度热力图、计划与历史" width="100%" />
+  <img src="docs/images/parse.jpg" alt="解析示意：论文页面拆分为结构块，绿线标出阅读顺序" width="100%" />
 </p>
 
-桌面阅读伙伴显示阅读与后台任务气泡，提供导入论文、继续阅读入口，可在设置中切换或隐藏。
+### 翻译：全文、逐段、划词
+
+译文按段生成，可切换纯英文、纯中文或中英对照。遇到生词，选中即可查看释义。翻译在后台运行，切换论文也不会中断。
+
+<p align="center">
+  <img src="docs/images/translate.png" alt="AI 翻译：中英对照，译文紧随原文段落" width="100%" />
+</p>
+
+### 标注：想法，留在原处
+
+原文、译文和博客都支持选文高亮、批注、翻译和提问。点击注释列表中的记录，即可回到当时划线的位置。
+
+<p align="center">
+  <img src="docs/images/reader.png" alt="阅读工作区：PDF 原文中的高亮与右侧注释列表" width="100%" />
+</p>
+
+- **图片标注**：译文和博客中的图片可以放大、拖动，用画笔圈注或添加位置备注；同一张图的标注在不同视图间共享。
+- **多论文标签**：拖动排序、搜索切换、撤销关闭；重启后恢复标签与阅读位置。
+
+### 问答：每个回答，都有出处
+
+在阅读器里问当前论文，在知识库里问所有论文。点击回答中的引用，即可跳到对应的原文位置。
+
+<p align="center">
+  <img src="docs/images/sources.jpg" alt="问答示意：多篇论文中的段落汇成一个回答" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/images/ask.png" alt="知识库问答：跨论文归纳，每条结论附带引用编号" width="100%" />
+</p>
+
+| 模式 | 适合 | 执行方式 |
+| --- | --- | --- |
+| 快速 | 术语解释、直接定位、简短概括 | 单轮检索后生成回答 |
+| 深度 | 多步检索、综合分析 | 多轮调用语义检索、章节精读、标注与译文等工具，必要时向你澄清，并展示执行过程 |
+
+需要外部资料时可打开联网检索。它使用 DeepSeek 或 Anthropic 的原生搜索能力，需配置相应服务。
+
+### AI 博客：把论文讲给你听
+
+根据论文正文生成中文解读，从背景、方法讲到实验与局限，并保留图表与公式。「深度剖析」再从任务、挑战、洞见、创新、潜在缺陷和动机六个维度拆解论文。读完还可以做一组测验，检查自己是否真的理解。
+
+<p align="center">
+  <img src="docs/images/blog.png" alt="AI 博客：用类比讲解论文的核心方法，并附论文插图" width="100%" />
+</p>
+
+### 文献管理：井然有序
+
+一篇论文可以归入多个文件夹，文件夹可以层层嵌套。按标题、作者、摘要或会议搜索，按阅读状态筛选，在列表与卡片视图之间切换。
+
+<p align="center">
+  <img src="docs/images/library.png" alt="论文库：文件夹、阅读进度、出版信息与摘要概览" width="100%" />
+</p>
+
+### 阅读时间线：读过的，都算数
+
+记录每天的阅读时长与读完的论文，汇成一张年度热力图。可以设定每日目标，也可以列一份论文清单，按计划读完。
+
+<p align="center">
+  <img src="docs/images/timeline.png" alt="阅读时间线：今日统计、年度热力图、阅读计划与历史" width="100%" />
+</p>
+
+桌面阅读伙伴会用气泡告诉你阅读与后台任务的进展，也能快速导入论文或继续阅读。可在设置中切换或隐藏。
 
 <p align="center">
   <img src="docs/images/companion.png" alt="桌面阅读伙伴" width="260" />
 </p>
 
-<sub>截图来自本地运行的开发版，界面可能与发布版本有所差异。论文内容版权归原作者所有。</sub>
+### 浏览器扩展：从网页到论文库
+
+ZoomPaper Connector 支持 Chrome 和 Edge，可从论文详情页或 PDF 链接发起导入。全文由浏览器下载，沿用你当前的登录状态与网络环境；应用确认保存后返回回执，正文解析随即进入后台队列。
+
+扩展可识别 arXiv、OpenReview、ACL Anthology 等来源的元数据与全文链接。下载失败时，可以改选候选地址、手动输入链接或重试。支持范围与限制见 [浏览器导入说明](docs/BROWSER-SUPPORT.md)，安装与更新见 [Connector 文档](browser-extension/README.md)。
 
 ## 安装与配置
 
@@ -118,7 +134,7 @@ ZoomPaper Connector 支持 Chrome 和 Edge，可从论文详情页或 PDF 链接
 
 [下载最新版本](https://github.com/Flutter-Misdreavus/ZoomPaper/releases/latest)
 
-当前仓库的自动发布工作流提供 **macOS Apple Silicon（M 系列芯片）** 的 `.dmg` 安装包。下载后打开，将 ZoomPaper 拖入「应用程序」。其他平台的安装包以 Release 实际附件为准。
+目前自动发布的是 **macOS Apple Silicon（M 系列芯片）** 的 `.dmg` 安装包：打开后将应用拖入「应用程序」即可。其他平台以 Release 实际附件为准，Windows 可参考 [构建说明](docs/WINDOWS.md) 自行编译。
 
 <details>
 <summary>macOS 首次打开提示与命令行安装</summary>
@@ -143,7 +159,7 @@ curl -fsSL https://raw.githubusercontent.com/Flutter-Misdreavus/ZoomPaper/main/i
 
 ### 服务配置
 
-在「设置」中配置解析和模型服务：
+首次使用前，在「设置」中填入解析和模型服务：
 
 | 服务 | 用途 | 配置说明 |
 | --- | --- | --- |
@@ -151,21 +167,27 @@ curl -fsSL https://raw.githubusercontent.com/Flutter-Misdreavus/ZoomPaper/main/i
 | OpenAI / Anthropic / Gemini / DeepSeek 或兼容接口 | 问答、翻译、博客、测验 | 使用 AI 功能时任选可用配置 |
 | 本地 Embedding 模型 | 建立向量索引、语义检索 | 首次使用需下载模型，之后在本机推理 |
 
-PDF 保存后即可打开原文，后台解析完成后再使用正文检索和相关 AI 功能。API 调用费用由所选服务商收取。
+PDF 保存后即可阅读原文；正文检索和相关 AI 功能需等后台解析完成。API 调用费用由所选服务商收取。
 
 ### 导入与阅读
 
-1. 点击论文库右上角的**上传图标**，选择一个或多个 PDF；也可以使用浏览器扩展导入。
+1. 点击论文库右上角的**导入**按钮，选择一个或多个 PDF；也可以使用浏览器扩展导入。
 2. 双击论文打开阅读工作区，选中文字可执行翻译、标注或提问。
 3. 在工作区切换原文、AI 翻译或 AI 博客；右侧面板提供问答与测验。
 
-操作说明见 [使用文档](docs/USER_GUIDE.md)，应用内「帮助」提供同一份功能手册。
+完整操作见 [使用文档](docs/USER_GUIDE.md)，应用内的「帮助」也能查到，还可以直接向 AI 提问。
 
 ## 数据与存储
 
-ZoomPaper 无需应用账号。论文文件、解析结果、向量索引、阅读记录、标注和会话保存在本机。
+无需注册账号。论文文件、解析结果、向量索引、阅读记录、标注和会话都保存在本机。
 
-PDF 解析将文件发送至 MinerU；AI 功能将请求与所需上下文发送至配置的模型服务；DOI 补全向 Crossref / DataCite 查询 DOI。语义检索使用本地 Embedding 模型和 SQLite 向量索引，首次运行需下载模型。
+以下功能会连接外部服务：
+
+- **PDF 解析**：将文件发送至 MinerU。
+- **AI 功能**：将请求与所需上下文发送至你配置的模型服务；联网检索会把查询发送至所选搜索服务。
+- **DOI 补全**：向 Crossref / DataCite 查询 DOI。
+
+语义检索在本机完成，使用本地 Embedding 模型和 SQLite 向量索引，仅首次运行需下载模型。
 
 默认数据目录：
 
@@ -234,7 +256,28 @@ flowchart LR
 
 ## 贡献
 
-通过 [Issues](https://github.com/Flutter-Misdreavus/ZoomPaper/issues) 提交问题或功能建议，通过 Pull Request 提交代码变更。问题报告请包含系统、应用版本和复现步骤。
+欢迎通过 [Issues](https://github.com/Flutter-Misdreavus/ZoomPaper/issues) 反馈问题或提出建议，也欢迎提交 Pull Request。报告问题时，请附上系统、应用版本和复现步骤。
+
+## 素材署名
+
+演示视频与截图使用了以下论文，均以 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 发布，版权归原作者所有；画面对论文页面做了裁切、分块、高亮、翻译等处理。
+
+<details>
+<summary>论文列表（9 篇）</summary>
+
+- [FlashBlock: Attention Caching for Efficient Long-Context Block Diffusion](https://arxiv.org/abs/2602.05305v3)
+- [FLASHLOOP: Fast and Memory-Efficient Looped Transformers via Lazy Updates](https://arxiv.org/abs/2609.29812v2)
+- [MiniCache: KV Cache Compression in Depth Dimension for Large Language Models](https://arxiv.org/abs/2405.14366v2)
+- [Mixture-of-Recursions: Learning Dynamic Recursive Depths for Adaptive Token-Level Computation](https://arxiv.org/abs/2507.10524v3)
+- [Fixed-Point Reasoners: Stable and Adaptive Deep Looped Transformers](https://arxiv.org/abs/2606.18206v1)
+- [Hyperloop Transformers](https://arxiv.org/abs/2604.21254v3)
+- [Sparse Layers are Critical to Scaling Looped Language Models](https://arxiv.org/abs/2605.09165v2)
+- [LoopFold: Parallelizing Recurrent Depth in Looped Transformers](https://arxiv.org/abs/2610.35556v1)
+- [Inside the Loop: A Mechanistic Study of Weight-Tied Transformers on Depth-Bound Algorithmic Tasks](https://arxiv.org/abs/2610.24135v1)
+
+</details>
+
+译文与博客由 AI 生成。问答内容依据论文摘要撰写，并非模型实际输出；文件夹、批注、阅读状态与时长等均为演示数据。界面可能与发布版本略有差异。
 
 ## 许可证
 
