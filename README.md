@@ -29,6 +29,8 @@ ZoomPaper 集成 PDF 阅读、论文管理、全文翻译和知识库问答，�
 
 https://github.com/user-attachments/assets/99747586-2ee5-4a1e-938b-0949a7076aa7
 
+[下载 1080p 原片（MP4，62.1 MiB）](https://github.com/Flutter-Misdreavus/ZoomPaper/releases/download/v0.7.0/ZoomPaper_1080p.mp4)
+
 <details>
 <summary>查看论文库截图</summary>
 
