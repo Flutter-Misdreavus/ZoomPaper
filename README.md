@@ -159,11 +159,12 @@ curl -fsSL https://raw.githubusercontent.com/Flutter-Misdreavus/ZoomPaper/main/i
 
 ### 服务配置
 
-首次使用前，在「设置」中填入解析和模型服务：
+默认本机提取 PDF 文字层，无需解析服务密钥。需要云端结构化解析或 AI 功能时，在「设置」中配置对应服务：
 
 | 服务 | 用途 | 配置说明 |
 | --- | --- | --- |
-| MinerU | PDF 转为结构化 Markdown | 正文解析，以及依赖解析内容的检索与 AI 功能 |
+| 本机提取（默认） | PDF 文字层转正文与章节 | 无需 Key；最多 400 页，不含 OCR、公式和图表结构还原 |
+| MinerU（可选） | PDF 转为结构化 Markdown | 需要更完整的公式、表格和图片结构时选择并配置 Key |
 | OpenAI / Anthropic / Gemini / DeepSeek 或兼容接口 | 问答、翻译、博客、测验 | 使用 AI 功能时任选可用配置 |
 | 本地 Embedding 模型 | 建立向量索引、语义检索 | 首次使用需下载模型，之后在本机推理 |
 
@@ -183,7 +184,7 @@ PDF 保存后即可阅读原文；正文检索和相关 AI 功能需等后台解
 
 以下功能会连接外部服务：
 
-- **PDF 解析**：将文件发送至 MinerU。
+- **PDF 解析**：默认在本机读取文字层；仅明确选择 MinerU 云端解析时上传文件。
 - **AI 功能**：将请求与所需上下文发送至你配置的模型服务；联网检索会把查询发送至所选搜索服务。
 - **DOI 补全**：向 Crossref / DataCite 查询 DOI。
 
@@ -238,7 +239,7 @@ npm run tauri build     # 构建桌面安装包
 
 ```mermaid
 flowchart LR
-    A[本地 PDF / 浏览器收集] --> B[MinerU 结构化解析]
+    A[本地 PDF / 浏览器收集] --> B[本机文字层提取 / 可选 MinerU 结构化解析]
     B --> C[本地文件与 SQLite]
     C --> D[fastembed 本地向量索引]
     D --> E[语义检索 / 跨论文问答]
