@@ -124,7 +124,7 @@ export function PaperInspector({ paper, folders, onClose, onOpen, onToggleStar, 
         <dl className="meta-grid">
           <dt>状态</dt><dd><span className="status-pill" data-status={status}><i />{STATUS_LABELS[status]}</span></dd>
           {previewPaper.venue && <><dt>期刊</dt><dd>{previewPaper.venue}{previewPaper.year ? ` ${previewPaper.year}` : ""}</dd></>}
-          <dt>解析</dt><dd>{PARSE_LABELS[previewPaper.parse_status] ?? "未解析"}{previewPaper.parse_status === "failed" && <button type="button" className="link" onClick={onParse}>重新解析</button>}</dd>
+          <dt>解析</dt><dd>{PARSE_LABELS[previewPaper.parse_status] ?? "未解析"}{previewPaper.parse_status === "ready" && previewPaper.parse_engine === "local" ? "（本机提取）" : previewPaper.parse_status === "ready" && previewPaper.parse_engine === "mineru" ? "（MinerU）" : ""}{hasPdf && previewPaper.parse_status === "failed" && <button type="button" className="link" onClick={onParse}>重新解析</button>}</dd>
           <dt>阅读时长</dt><dd>{formatDuration(previewPaper.total_read_seconds)}</dd>
           <dt>最后阅读</dt><dd>{previewPaper.last_read_at ? formatTime(previewPaper.last_read_at) : "—"}</dd>
           <dt>文件夹</dt><dd>{names.join("、") || "未分类"}</dd>

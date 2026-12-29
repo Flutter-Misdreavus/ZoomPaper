@@ -300,6 +300,17 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_papers_doi ON papers(doi);")?;
         conn.pragma_update(None, "user_version", 20)?;
     }
+    // Local extraction source; tolerate preview libraries which already carry this column.
+    let columns: Vec<String> = conn.prepare("PRAGMA table_info(papers)")?
+        .query_map([], |row| row.get(1))?.collect::<rusqlite::Result<_>>()?;
+    if !columns.iter().any(|column| column == "parse_engine") {
+        conn.execute_batch("ALTER TABLE papers ADD COLUMN parse_engine TEXT;")?;
+        // All ready papers in the released schema came from MinerU. Preserve
+        // their ready status if a later local reparse is canceled.
+        conn.execute_batch("UPDATE papers SET parse_engine='mineru' WHERE parse_status='ready';")?;
+    }
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if version < 21 { conn.pragma_update(None, "user_version", 21)?; }
     Ok(())
 }
 
@@ -307,6 +318,17 @@ pub fn migrate(conn: &Connection) -> Result<()> {
 mod tests {
     use super::*;
     use rusqlite::OptionalExtension;
+
+    #[test]
+    fn local_parse_migration_preserves_v20_metadata_and_is_repeatable() {
+        let conn=Connection::open_in_memory().unwrap();migrate(&conn).unwrap();
+        conn.execute_batch("ALTER TABLE papers DROP COLUMN parse_engine; INSERT INTO papers(id,title,pdf_path,md_path,doi,year,parse_status) VALUES('p','Release paper','p.pdf','p.md','10.1234/test',2026,'ready');").unwrap();
+        conn.pragma_update(None,"user_version",20).unwrap();
+        migrate(&conn).unwrap();migrate(&conn).unwrap();
+        let values:(String,i64,Option<String>)=conn.query_row("SELECT doi,year,parse_engine FROM papers WHERE id='p'",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap();
+        assert_eq!(values,("10.1234/test".into(),2026,Some("mineru".into())));
+        assert_eq!(conn.query_row("PRAGMA user_version",[],|r|r.get::<_,i64>(0)).unwrap(),21);
+    }
 
     #[test]
     fn conversation_summary_index_upgrades_idempotently() {
@@ -347,7 +369,7 @@ mod tests {
         assert_eq!(
             conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            20
+            21
         );
 
         // 论文数据无损
@@ -514,7 +536,7 @@ mod tests {
         assert_eq!(
             conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            20
+            21
         );
 
         let items: Vec<(String, Option<i64>)> = conn
@@ -557,7 +579,7 @@ mod tests {
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 20);
+        assert_eq!(version, 21);
     }
 
     /// 迁移幂等：重复执行不报错。
@@ -569,7 +591,7 @@ mod tests {
         let v: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(v, 20);
+        assert_eq!(v, 21);
     }
 
     #[test]
@@ -600,7 +622,7 @@ mod tests {
         assert_eq!(
             conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            20
+            21
         );
     }
 

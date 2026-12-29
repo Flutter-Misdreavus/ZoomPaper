@@ -212,6 +212,10 @@ com.paper-reader/
 
 ## 开发与构建
 
+### 无 MinerU Key 的本机提取
+
+默认在本机提取 PDF 文字层，生成正文、章节和可搜索分块；最多支持 400 页，扫描件与结构化公式/表格需要其他解析方式。可在「设置 → 导入与解析」明确切换到 MinerU 云端。详细行为及限制见 [本机正文提取说明](docs/LOCAL_PARSING.md)。
+
 桌面端基于 **Tauri v2 + Rust + React 19 + TypeScript**，使用 Tailwind CSS v4、Base UI 与 Motion 构建界面。
 
 Windows 环境准备、构建和已验证范围见 [Windows 构建说明](docs/WINDOWS.md)。

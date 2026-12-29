@@ -20,7 +20,7 @@ const paper: Paper = {
   id: "paper-1", title: "Test Paper", title_zh: null, authors: "A. Author", abstract: "Abstract text.",
   abstract_zh: null, pdf_path: "/p.pdf", md_path: "/p.md", blog_md_path: null,
   created_at: 1, last_read_at: 1_700_000_000, reading_status: "unread",
-  parse_status: "ready", starred: false, finished_at: null,
+  parse_status: "ready", parse_engine: null, starred: false, finished_at: null,
   source_url: null, github_url: null, venue: "ICLR", doi: "10.1000/xyz", year: 2026,
   deleted_at: null, source_icon_url: null, total_read_seconds: 0, folder_ids: ["folder-1"],
 };

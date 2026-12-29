@@ -129,6 +129,7 @@ const papers: Paper[] = /*#__PURE__*/ PAPERS.map((p) => {
     source_icon_url: null,
     total_read_seconds: p.readMin * 60,
     folder_ids: p.folders,
+    parse_engine: null,
   };
 });
 
@@ -150,7 +151,7 @@ function seedReadingProgress() {
 }
 
 const settings: Settings = {
-  workflow: { autoParse: true, parseConcurrency: 2, autoDoi: true, autoMetadataTranslation: true, autoFullTranslation: false },
+  workflow: { parseEngine: "local", autoParse: true, parseConcurrency: 2, autoDoi: true, autoMetadataTranslation: true, autoFullTranslation: false },
   providers: [],
   active_provider_id: "",
   mineru_api_key: "",
