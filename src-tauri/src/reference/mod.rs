@@ -91,7 +91,7 @@ pub fn commit_reference_import(
         &decisions,
         target_folder_id.as_deref(),
         allow_metadata_only,
-        auto_parse,
+        auto_parse.then(|| settings.workflow.engine()),
         &mut progress,
     ))
 }
@@ -112,7 +112,7 @@ pub fn attach_paper_pdf(
         &paper_id,
         Path::new(&source_path),
         replace,
-        settings.workflow.auto_parse,
+        settings.workflow.auto_parse.then(|| settings.workflow.engine()),
     )?;
     crate::commands::get_paper_inner(&db, &paper_id)
 }

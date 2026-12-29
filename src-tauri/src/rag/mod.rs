@@ -713,3 +713,30 @@ mod tests {
         assert!(!hits.is_empty(), "检索应命中 chunk");
     }
 }
+
+/// 只写正文分块（删除该论文旧分块与旧向量），不生成向量。
+pub fn replace_chunks(conn: &Connection, paper_id: &str, drafts: &[ChunkDraft]) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "DELETE FROM vec_chunks WHERE rowid IN (SELECT id FROM paper_chunks WHERE paper_id = ?1)",
+        [paper_id],
+    )?;
+    tx.execute("DELETE FROM paper_chunks WHERE paper_id = ?1", [paper_id])?;
+    for draft in drafts {
+        tx.execute(
+            "INSERT INTO paper_chunks (paper_id, section, content, start_line, end_line, \
+             page_idx, bbox) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                paper_id,
+                draft.section,
+                draft.content,
+                draft.start_block,
+                draft.end_block,
+                draft.page_idx,
+                draft.bbox,
+            ],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}

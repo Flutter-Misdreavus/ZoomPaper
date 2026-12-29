@@ -392,7 +392,7 @@ pub fn commit(
     decisions: &[ReferenceImportDecision],
     target_folder_id: Option<&str>,
     allow_metadata_only: bool,
-    auto_parse: bool,
+    parse_engine: Option<&str>,
     progress: &mut dyn FnMut(ReferenceImportProgress),
 ) -> ReferenceImportResult {
     let mut result = ReferenceImportResult {
@@ -466,7 +466,7 @@ pub fn commit(
                         &item.record,
                         attachment_path.as_deref(),
                         target_folder_id,
-                        auto_parse,
+                        parse_engine,
                         &mut result.warnings,
                     ),
                     None => Err("合并目标论文不存在".to_string()),
@@ -478,7 +478,7 @@ pub fn commit(
                 &item.record,
                 attachment_path.as_deref(),
                 target_folder_id,
-                auto_parse,
+                parse_engine,
                 &mut result.warnings,
             ),
             ImportAction::Skip => unreachable!(),
@@ -578,7 +578,7 @@ fn merge_existing(
     record: &ReferenceRecord,
     attachment_path: Option<&Path>,
     target_folder_id: Option<&str>,
-    auto_parse: bool,
+    parse_engine: Option<&str>,
     warnings: &mut Vec<String>,
 ) -> Result<String, String> {
     let existing = read_paper_row(db, paper_id)?;
@@ -639,6 +639,7 @@ fn merge_existing(
                source_url = COALESCE(NULLIF(trim(source_url), ''), ?7), \
                pdf_path = CASE WHEN ?8 THEN ?9 ELSE pdf_path END, \
                content_hash = CASE WHEN ?8 THEN ?10 ELSE content_hash END, \
+               parse_engine = CASE WHEN ?8 THEN NULL ELSE parse_engine END, \
                parse_status = CASE WHEN ?8 THEN 'unparsed' ELSE parse_status END \
              WHERE id = ?1",
             params![
@@ -672,8 +673,10 @@ fn merge_existing(
             record,
         );
     }
-    if attached && auto_parse {
-        let _ = crate::jobs::enqueue(db, paper_id, "parse");
+    if let Some(engine) = parse_engine.filter(|_| attached) {
+        if let Err(error) = crate::commands::enqueue_parse(db, paper_id, engine) {
+            warnings.push(format!("《{}》已合并，但解析任务入队失败：{error}", existing.title));
+        }
     }
     Ok(paper_id.to_string())
 }
@@ -684,7 +687,7 @@ fn create_new(
     record: &ReferenceRecord,
     attachment_path: Option<&Path>,
     target_folder_id: Option<&str>,
-    auto_parse: bool,
+    parse_engine: Option<&str>,
     warnings: &mut Vec<String>,
 ) -> Result<String, String> {
     let id = uuid::Uuid::new_v4().to_string();
@@ -748,8 +751,8 @@ fn create_new(
     }
     write_doi_files(&dir, record);
     add_to_folder(db, &id, target_folder_id);
-    if has_pdf && auto_parse {
-        if let Err(error) = crate::jobs::enqueue(db, &id, "parse") {
+    if let Some(engine) = parse_engine.filter(|_| has_pdf) {
+        if let Err(error) = crate::commands::enqueue_parse(db, &id, engine) {
             warnings.push(format!("《{title}》已导入，但解析任务入队失败：{error}"));
         }
     }
@@ -792,7 +795,7 @@ pub fn attach_pdf(
     paper_id: &str,
     source: &Path,
     replace: bool,
-    auto_parse: bool,
+    parse_engine: Option<&str>,
 ) -> Result<(), String> {
     if !is_pdf_file(source) {
         return Err("选择的文件不是有效 PDF（或超过 100 MB）".to_string());
@@ -824,12 +827,13 @@ pub fn attach_pdf(
     std::fs::copy(source, &dest).map_err(|e| format!("复制 PDF 失败：{e}"))?;
     db.conn()
         .execute(
-            "UPDATE papers SET pdf_path=?2,content_hash=?3,parse_status='unparsed' WHERE id=?1",
+            "UPDATE papers SET pdf_path=?2,content_hash=?3,parse_engine=NULL,parse_status='unparsed' WHERE id=?1",
             params![paper_id, dest.to_string_lossy().into_owned(), hash],
         )
         .map_err(|e| e.to_string())?;
-    if auto_parse {
-        let _ = crate::jobs::enqueue(db, paper_id, "parse");
+    if let Some(engine) = parse_engine {
+        crate::commands::enqueue_parse(db, paper_id, engine)
+            .map_err(|error| format!("PDF 已挂接，但解析任务入队失败：{error}"))?;
     }
     Ok(())
 }
@@ -875,7 +879,7 @@ mod tests {
             &record("Test Paper", None, Some(2024)),
             None,
             None,
-            false,
+            None,
             &mut warnings,
         )
         .unwrap();
@@ -953,7 +957,7 @@ mod tests {
             &decisions,
             Some("f2"),
             false,
-            false,
+            Some(crate::settings::WorkflowSettings::default().engine()),
             &mut |_| {},
         );
         assert_eq!(result.merged, 1);
@@ -986,6 +990,38 @@ mod tests {
     }
 
     #[test]
+    fn reference_pdf_uses_selected_engine_and_preserves_metadata() {
+        let (db, root) = setup();
+        let library = root.join("papers");
+        let source = root.join("ref.pdf");
+        std::fs::write(&source, b"%PDF-ref").unwrap();
+        let workflow = crate::settings::WorkflowSettings::default();
+        let mut warnings = vec![];
+        let id = create_new(
+            &db, &library, &record("Local", Some("10.1234/test"), Some(2025)),
+            Some(&source), None, Some(workflow.engine()), &mut warnings,
+        ).unwrap();
+        assert!(warnings.is_empty());
+        let paper = crate::commands::get_paper_inner(&db, &id).unwrap();
+        assert_eq!(paper.year, Some(2025));
+        assert_eq!(paper.doi.as_deref(), Some("10.1234/test"));
+        assert_eq!(paper.parse_status, "parsing");
+        let jobs = crate::jobs::snapshot(&db).unwrap();
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].kind, "parse_local");
+
+        let other = create_new(
+            &db, &library, &record("Cloud", None, None), None, None, None, &mut warnings,
+        ).unwrap();
+        std::fs::write(&source, b"%PDF-another").unwrap();
+        attach_pdf(&db, &library, &other, &source, false, Some(crate::settings::PARSE_ENGINE_MINERU)).unwrap();
+        let jobs = crate::jobs::snapshot(&db).unwrap();
+        assert_eq!(jobs.len(), 2);
+        assert!(jobs.iter().any(|job| job.paper_id == other && job.kind == "parse"));
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
     fn attach_pdf_to_metadata_only_paper() {
         let (db_, root) = setup();
         let library = root.join("papers");
@@ -997,13 +1033,13 @@ mod tests {
             &record("Needs PDF", None, Some(2024)),
             None,
             None,
-            false,
+            None,
             &mut warnings,
         )
         .unwrap();
         let source = root.join("attach.pdf");
         std::fs::write(&source, b"%PDF-attached").unwrap();
-        attach_pdf(&db_, &library, &id, &source, false, false).unwrap();
+        attach_pdf(&db_, &library, &id, &source, false, None).unwrap();
         let (pdf, status, hash): (String, String, Option<String>) = db_
             .conn()
             .query_row(
@@ -1015,7 +1051,7 @@ mod tests {
         assert!(pdf.ends_with("paper.pdf"));
         assert_eq!(status, "unparsed");
         assert!(hash.is_some());
-        assert!(attach_pdf(&db_, &library, &id, &source, false, false).is_err());
+        assert!(attach_pdf(&db_, &library, &id, &source, false, None).is_err());
         std::fs::remove_dir_all(root).ok();
     }
 
@@ -1051,7 +1087,7 @@ mod tests {
             &decisions,
             None,
             true,
-            false,
+            Some(crate::settings::WorkflowSettings::default().engine()),
             &mut |_| {},
         );
         assert_eq!(result.created, 1);
@@ -1060,6 +1096,7 @@ mod tests {
             .query_row("SELECT pdf_path FROM papers", [], |row| row.get(0))
             .unwrap();
         assert!(pdf.is_empty());
+        assert!(crate::jobs::snapshot(&db_).unwrap().is_empty());
         std::fs::remove_dir_all(root).ok();
     }
 
